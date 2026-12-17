@@ -21,6 +21,10 @@ dependencies = [
     "torchvision>=0.15.0",
     "ultralytics>=8.0.0",
     "easyocr>=1.7.0",
+    "fastapi>=0.162.5",
+    "uvicorn[standard]>=0.54.0",
+    "python-multipart>=0.0.32",
+    "httpx>=0.28.1",
 ]
 
 [tool.pytest.ini_options]

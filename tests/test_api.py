@@ -1,0 +1,138 @@
+"""Tests for FastAPI backend endpoints in api.py."""
+
+import io
+from PIL import Image
+from fastapi.testclient import TestClient
+
+import api as api_module
+
+
+client = TestClient(api_module.app)
+
+
+def _make_jpeg_bytes(color=(120, 140, 160)) -> bytes:
+    img = Image.new("RGB", (120, 90), color=color)
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def test_health_and_config_roundtrip():
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+
+    cfg = client.get("/api/config")
+    assert cfg.status_code == 200
+    body = cfg.json()
+    assert "vision_strategy" in body
+    assert "conf_threshold" in body
+    assert "line_ratio" in body
+
+    upd = client.put(
+        "/api/config",
+        json={
+            "vision_strategy": "mock",
+            "conf_threshold": 0.4,
+            "line_ratio": 0.7,
+        },
+    )
+    assert upd.status_code == 200
+    upd_body = upd.json()
+    assert upd_body["vision_strategy"] == "mock"
+    assert upd_body["active_strategy_class"] == "MockVisionClient"
+    assert upd_body["conf_threshold"] == 0.4
+    assert upd_body["line_ratio"] == 0.7
+
+
+def test_inspect_image_with_mock_strategy(monkeypatch):
+    client.put("/api/config", json={"vision_strategy": "mock"})
+
+    # Hindari pemanggilan YOLO berat saat unit test API dengan stub process_static_image
+    import numpy as np
+
+    def fake_static_image(img):
+        return (
+            img.copy(),
+            [
+                {
+                    "id": 1,
+                    "track_id": 101,
+                    "vehicle_type": "motorcycle",
+                    "bbox": (10, 10, 100, 80),
+                    "plate_bbox": None,
+                    "rider_bbox": (20, 5, 80, 60),
+                    "license_plate": "B 1234 XYZ",
+                    "violation_detected": True,
+                    "violation_type": "TANPA_HELM",
+                    "severity": "HIGH",
+                    "helmet_status": "TIDAK_PAKAI",
+                    "recommended_action": "TILANG_ELEKTRONIK",
+                    "officer_notes": "Simulasi unit test",
+                    "timestamp": "2026-12-17 20:00:00",
+                    "analysis_source": "Mock Test",
+                    "rider_role_description": "Pengendara utama",
+                    "violation_reasons": ["Tidak memakai helm"],
+                    "is_simulated": True,
+                }
+            ],
+            {
+                "total_vehicles": 1,
+                "total_violations": 1,
+                "compliance_rate": 0.0,
+                "analysis_mode": "Mock Test",
+                "scene_summary": "Ringkasan uji coba",
+            },
+        )
+
+    monkeypatch.setattr(api_module.pipeline, "process_static_image", fake_static_image)
+
+    img_bytes = _make_jpeg_bytes()
+    resp = client.post(
+        "/api/inspect/image",
+        files={"file": ("mobil_test.jpg", img_bytes, "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["summary"]["total_vehicles"] == 1
+    assert len(data["inspections"]) == 1
+    assert data["inspections"][0]["license_plate"] == "B 1234 XYZ"
+    assert data["oop_result"] is not None
+    assert data["oop_result"]["provider"] == "Mock Vision Engine (Offline)"
+
+
+def test_violations_stats_and_collection():
+    v_resp = client.get("/api/violations?limit=10")
+    assert v_resp.status_code == 200
+    assert "items" in v_resp.json()
+
+    s_resp = client.get("/api/stats")
+    assert s_resp.status_code == 200
+    s_data = s_resp.json()
+    assert "total_vehicles" in s_data
+    assert "compliance_rate" in s_data
+
+    c_resp = client.get("/api/collection")
+    assert c_resp.status_code == 200
+    c_data = c_resp.json()
+    assert "items" in c_data
+    assert "moderation_report" in c_data
+
+
+def test_verify_document_sample_match():
+    resp = client.post(
+        "/api/documents/verify",
+        data={"source": "sample_match", "target_plate": "B 1234 ABC"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "match_status" in data
+    assert "document" in data
+    assert data["document"]["document_type"] in ("STNK", "SIM", "TIDAK_DIKETAHUI")
+
+
+def test_reset_endpoint():
+    resp = client.post("/api/reset")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "reset"
+    assert resp.json()["config"]["collection_count"] == 0
