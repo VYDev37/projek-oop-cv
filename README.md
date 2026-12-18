@@ -106,6 +106,7 @@ GEMINI_API_KEY=AIzaSy...
 GEMINI_MODEL=gemini-3.1-flash-lite
 OPENAI_API_KEY=
 GPT4_MODEL=gpt-4o
+BACKEND_PORT=8000
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
@@ -118,6 +119,10 @@ CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
    ```powershell
    .\start-dev.ps1
    ```
+   Script otomatis membaca `BACKEND_PORT` dari `.env` (default `8000`), mengecek apakah port sudah dipakai, dan meneruskan `VITE_BACKEND_URL` ke proxy Vite. Jika port sedang bentrok, ubah `BACKEND_PORT` di `.env` atau override langsung:
+   ```powershell
+   .\start-dev.ps1 -Port 8002
+   ```
 2. **Atau manual di 2 terminal terpisah:**
    - **Terminal 1 (Backend FastAPI `:8000`):**
      ```powershell
@@ -127,6 +132,7 @@ CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
      ```powershell
      cd frontend; pnpm dev
      ```
+     *(Jika backend memakai port selain `8000`, set `$env:VITE_BACKEND_URL="http://127.0.0.1:<port>"` sebelum menjalankan `pnpm dev`.)*
 
 Buka **`http://localhost:5173`** di browser (Swagger API Docs tersedia di `http://127.0.0.1:8000/docs`).
 

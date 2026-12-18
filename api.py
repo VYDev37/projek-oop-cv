@@ -34,12 +34,14 @@ from pydantic import BaseModel, Field
 from config import (
     ANNOTATED_DIR,
     COUNTING_LINE_Y_RATIO,
+    DEFAULT_GPT4_MODEL,
     EVIDENCE_DIR,
     EXPORTS_DIR,
     OPENAI_API_KEY,
     SAMPLES_DIR,
     UPLOADS_DIR,
 )
+from chatbot_rag import ChatHistoryItem, ChatSource, TrafficChatbotService
 from database import db_manager
 from gemini_client import gemini_client
 from photo_collection import (
@@ -83,6 +85,7 @@ class AppState:
         self.moderator = ContentModerator()
         self.exporter = CollectionCSVExporter()
         self.service = ImageAnalysisService(strategy=YOLOv8VisionClient())
+        self.chatbot = TrafficChatbotService()
         self.vision_strategy: Literal["yolov8", "gemini", "gpt4", "mock"] = "yolov8"
         self.openai_api_key: str = OPENAI_API_KEY
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
@@ -899,3 +902,52 @@ def export_collection_csv() -> FileResponse:
         media_type="text/csv",
         filename=Path(exported).name,
     )
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=1000)
+    history: List[ChatHistoryItem] = Field(default_factory=list, max_length=10)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    provider: str
+    model: str
+    grounded_with_search: bool = False
+    guardrail_blocked: bool = False
+    sources: List[ChatSource] = Field(default_factory=list)
+    context_used: List[str] = Field(default_factory=list)
+    notice: Optional[str] = None
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+def chat_with_assistant(payload: ChatRequest) -> ChatResponse:
+    cleaned_message = payload.message.strip()
+    if not cleaned_message:
+        raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
+
+    # Snapshot kredensial & koleksi secara singkat tanpa menahan inference_lock saat memanggil LLM
+    gemini_key = gemini_client.api_key or ""
+    gemini_model = gemini_client.model_name
+    gemini_sdk = gemini_client.client
+    openai_key = state.openai_api_key or ""
+
+    with state.collection_lock:
+        mod_report = state.moderator.generate_moderation_report(state.collection)
+        collection_snapshot = {
+            "collection_count": len(state.collection),
+            "safe_rate_percentage": mod_report["safe_rate_percentage"],
+        }
+
+    result = state.chatbot.chat(
+        cleaned_message,
+        payload.history,
+        gemini_api_key=gemini_key,
+        gemini_model=gemini_model,
+        gemini_sdk_client=gemini_sdk,
+        openai_api_key=openai_key,
+        openai_model=DEFAULT_GPT4_MODEL,
+        db_manager=db_manager,
+        collection_snapshot=collection_snapshot,
+    )
+    return ChatResponse(**result.model_dump())
