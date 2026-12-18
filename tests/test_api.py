@@ -136,3 +136,43 @@ def test_reset_endpoint():
     assert resp.status_code == 200
     assert resp.json()["status"] == "reset"
     assert resp.json()["config"]["collection_count"] == 0
+
+
+def test_violations_handles_null_track_id_and_nan_fields(monkeypatch):
+    import pandas as pd
+
+    fake_df = pd.DataFrame(
+        [
+            {
+                "id": 99,
+                "timestamp": "2026-12-18 17:00:00",
+                "track_id": float("nan"),
+                "vehicle_type": "motorcycle",
+                "license_plate": float("nan"),
+                "violation_type": "TANPA_HELM",
+                "helmet_status": float("nan"),
+                "gemini_confidence": float("nan"),
+                "severity": float("nan"),
+                "status_tilang": float("nan"),
+                "evidence_rider_path": float("nan"),
+                "evidence_plate_path": float("nan"),
+                "gemini_safety_validation": float("nan"),
+            }
+        ]
+    )
+
+    monkeypatch.setattr(
+        api_module.db_manager, "get_violations_dataframe", lambda limit=100: fake_df
+    )
+
+    resp = client.get("/api/violations?limit=10")
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    assert len(items) == 1
+    assert items[0]["id"] == 99
+    assert items[0]["track_id"] is None
+    assert items[0]["gemini_confidence"] == 0.0
+    assert items[0]["license_plate"] == "TIDAK_TERBACA"
+    assert items[0]["rider_image_url"] is None
+    assert items[0]["plate_image_url"] is None
+    assert items[0]["gemini_safety_validation"] == {}

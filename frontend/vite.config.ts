@@ -8,6 +8,26 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-recharts',
+              test: /[\\/]node_modules[\\/](recharts|d3-.*|victory-vendor)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'vendor-motion',
+              test: /[\\/]node_modules[\\/](motion|motion-dom|motion-utils)[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

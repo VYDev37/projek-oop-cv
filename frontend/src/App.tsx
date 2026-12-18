@@ -1,15 +1,29 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
-import { DocumentsTab } from './components/documents/DocumentsTab';
+import { TabLoadingFallback } from './components/common/TabLoadingFallback';
 import { Header, type AppTabId } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { MonitoringTab } from './components/monitoring/MonitoringTab';
-import { StatisticsTab } from './components/statistics/StatisticsTab';
-import { ViolationsTab } from './components/violations/ViolationsTab';
 import { useTheme } from './hooks/useTheme';
 import { tabContentVariants } from './lib/motion';
 import { useCollectionStore, useConfigStore } from './store';
+
+const ViolationsTab = lazy(() =>
+  import('./components/violations/ViolationsTab').then((m) => ({
+    default: m.ViolationsTab,
+  }))
+);
+const DocumentsTab = lazy(() =>
+  import('./components/documents/DocumentsTab').then((m) => ({
+    default: m.DocumentsTab,
+  }))
+);
+const StatisticsTab = lazy(() =>
+  import('./components/statistics/StatisticsTab').then((m) => ({
+    default: m.StatisticsTab,
+  }))
+);
 
 export function App() {
   useTheme();
@@ -49,10 +63,12 @@ export function App() {
                   animate="animate"
                   exit="exit"
                 >
-                  {activeTab === 'monitoring' && <MonitoringTab />}
-                  {activeTab === 'violations' && <ViolationsTab />}
-                  {activeTab === 'documents' && <DocumentsTab />}
-                  {activeTab === 'statistics' && <StatisticsTab />}
+                  <Suspense fallback={<TabLoadingFallback />}>
+                    {activeTab === 'monitoring' && <MonitoringTab />}
+                    {activeTab === 'violations' && <ViolationsTab />}
+                    {activeTab === 'documents' && <DocumentsTab />}
+                    {activeTab === 'statistics' && <StatisticsTab />}
+                  </Suspense>
                 </motion.div>
               </AnimatePresence>
             </ErrorBoundary>

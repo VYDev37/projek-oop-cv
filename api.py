@@ -12,6 +12,7 @@ import base64
 import io
 import json
 import logging
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -20,7 +21,8 @@ from uuid import uuid4
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+import pandas as pd
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -66,6 +68,8 @@ class AppState:
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
         self.uploaded_videos: Dict[str, Path] = {}
         self.last_fps: float = 0.0
+        self.inference_lock = threading.Lock()
+        self.collection_lock = threading.Lock()
 
 
 state = AppState()
@@ -120,9 +124,35 @@ def _to_media_url(path_str: Optional[str]) -> Optional[str]:
         return None
 
 
+def _safe_int(val: Any, default: Optional[int] = None) -> Optional[int]:
+    if val is None or pd.isna(val):
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val: Any, default: float = 0.0) -> float:
+    if val is None or pd.isna(val):
+        return default
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_str(val: Any, default: str = "") -> str:
+    if val is None or pd.isna(val):
+        return default
+    return str(val)
+
+
 def _build_config_payload() -> Dict[str, Any]:
     """Menyusun payload konfigurasi sistem saat ini."""
-    mod_report = state.moderator.generate_moderation_report(state.collection)
+    with state.collection_lock:
+        mod_report = state.moderator.generate_moderation_report(state.collection)
+        collection_count = len(state.collection)
     return {
         "gemini_connected": bool(gemini_client.api_key),
         "gemini_model": gemini_client.model_name,
@@ -130,7 +160,7 @@ def _build_config_payload() -> Dict[str, Any]:
         "active_strategy_class": state.service.strategy.__class__.__name__,
         "conf_threshold": round(float(pipeline.detector.conf_threshold), 2),
         "line_ratio": round(float(state.line_ratio), 2),
-        "collection_count": len(state.collection),
+        "collection_count": collection_count,
         "safe_rate_percentage": mod_report["safe_rate_percentage"],
     }
 
@@ -213,94 +243,97 @@ def get_config() -> Dict[str, Any]:
 
 @app.put("/api/config")
 def update_config(payload: ConfigUpdateRequest) -> Dict[str, Any]:
-    if payload.gemini_api_key is not None:
-        gemini_client.api_key = payload.gemini_api_key.strip()
-        if gemini_client.api_key:
-            gemini_client._init_client()
-        else:
-            gemini_client.client = None
+    with state.inference_lock:
+        if payload.gemini_api_key is not None:
+            gemini_client.api_key = payload.gemini_api_key.strip()
+            if gemini_client.api_key:
+                gemini_client._init_client()
+            else:
+                gemini_client.client = None
 
-    if payload.gemini_model is not None:
-        gemini_client.model_name = payload.gemini_model
+        if payload.gemini_model is not None:
+            gemini_client.model_name = payload.gemini_model
 
-    if payload.conf_threshold is not None:
-        pipeline.detector.conf_threshold = float(payload.conf_threshold)
+        if payload.conf_threshold is not None:
+            pipeline.detector.conf_threshold = float(payload.conf_threshold)
+            if isinstance(state.service.strategy, YOLOv8VisionClient):
+                state.service.strategy.conf_threshold = float(payload.conf_threshold)
 
-    if payload.line_ratio is not None:
-        state.line_ratio = float(payload.line_ratio)
+        if payload.line_ratio is not None:
+            state.line_ratio = float(payload.line_ratio)
 
-    if payload.vision_strategy is not None:
-        state.vision_strategy = payload.vision_strategy
-        new_strategy: VisionClient
-        if payload.vision_strategy == "yolov8":
-            new_strategy = YOLOv8VisionClient(conf_threshold=pipeline.detector.conf_threshold)
-        elif payload.vision_strategy == "gemini":
-            new_strategy = GeminiVisionClient(
-                api_key=gemini_client.api_key,
-                model_name=gemini_client.model_name,
+        if payload.vision_strategy is not None:
+            state.vision_strategy = payload.vision_strategy
+            new_strategy: VisionClient
+            if payload.vision_strategy == "yolov8":
+                new_strategy = YOLOv8VisionClient(conf_threshold=pipeline.detector.conf_threshold)
+            elif payload.vision_strategy == "gemini":
+                new_strategy = GeminiVisionClient(
+                    api_key=gemini_client.api_key,
+                    model_name=gemini_client.model_name,
+                )
+            else:
+                new_strategy = MockVisionClient()
+
+            try:
+                state.service.set_strategy(new_strategy)
+            except TypeError:
+                state.service = ImageAnalysisService(strategy=new_strategy)
+        elif state.vision_strategy == "gemini" and (
+            payload.gemini_api_key is not None or payload.gemini_model is not None
+        ):
+            state.service.set_strategy(
+                GeminiVisionClient(
+                    api_key=gemini_client.api_key,
+                    model_name=gemini_client.model_name,
+                )
             )
-        else:
-            new_strategy = MockVisionClient()
-
-        try:
-            state.service.set_strategy(new_strategy)
-        except TypeError:
-            state.service = ImageAnalysisService(strategy=new_strategy)
-    elif state.vision_strategy == "gemini" and (
-        payload.gemini_api_key is not None or payload.gemini_model is not None
-    ):
-        state.service.set_strategy(
-            GeminiVisionClient(
-                api_key=gemini_client.api_key,
-                model_name=gemini_client.model_name,
-            )
-        )
 
     return _build_config_payload()
 
 
 @app.post("/api/reset")
 def reset_system() -> Dict[str, Any]:
-    pipeline.detector.reset_counters()
-    pipeline.recent_alerts.clear()
-    state.collection.clear()
-    state.last_fps = 0.0
+    with state.inference_lock:
+        pipeline.detector.reset_counters()
+        pipeline.recent_alerts.clear()
+        state.last_fps = 0.0
+    with state.collection_lock:
+        state.collection.clear()
     return {
         "status": "reset",
         "config": _build_config_payload(),
     }
 
 
-@app.post("/api/inspect/image")
-async def inspect_image(file: UploadFile = File(...)) -> Dict[str, Any]:
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Berkas gambar kosong.")
-
+def _run_static_inspection(raw_bytes: bytes, filename: str) -> Dict[str, Any]:
     try:
         pil_img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
         cv_img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Gagal membaca gambar: {exc}") from exc
+        raise ValueError(f"Gagal membaca gambar: {exc}") from exc
 
-    ann_img, inspections, summary = pipeline.process_static_image(cv_img)
+    oop_result: Optional[PhotoAnalysisResult] = None
+    oop_warning: Optional[str] = None
+    with state.inference_lock:
+        ann_img, inspections, summary = pipeline.process_static_image(cv_img)
 
-    ann_filename = f"inspect_{int(time.time() * 1000)}.jpg"
-    ann_path = ANNOTATED_DIR / ann_filename
-    if ann_img is not None and ann_img.size > 0:
-        cv2.imwrite(str(ann_path), ann_img)
-    annotated_image_url = _to_media_url(str(ann_path))
+        ann_filename = f"inspect_{int(time.time() * 1000)}.jpg"
+        ann_path = ANNOTATED_DIR / ann_filename
+        if ann_img is not None and ann_img.size > 0:
+            cv2.imwrite(str(ann_path), ann_img)
+        annotated_image_url = _to_media_url(str(ann_path))
+
+        try:
+            oop_result = state.service.analyze_image(pil_img, image_name=filename)
+        except Exception as exc:
+            oop_warning = str(exc)
 
     oop_result_payload: Optional[Dict[str, Any]] = None
-    oop_warning: Optional[str] = None
-    try:
-        oop_result = state.service.analyze_image(
-            pil_img, image_name=file.filename or "upload.jpg"
-        )
-        state.collection.tambah(oop_result)
+    if oop_result is not None:
+        with state.collection_lock:
+            state.collection.tambah(oop_result)
         oop_result_payload = _serialize_photo_result(oop_result)
-    except Exception as exc:
-        oop_warning = str(exc)
 
     return {
         "annotated_image_url": annotated_image_url,
@@ -317,6 +350,20 @@ async def inspect_image(file: UploadFile = File(...)) -> Dict[str, Any]:
     }
 
 
+@app.post("/api/inspect/image")
+async def inspect_image(file: UploadFile = File(...)) -> Dict[str, Any]:
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Berkas gambar kosong.")
+
+    try:
+        return await asyncio.to_thread(
+            _run_static_inspection, raw_bytes, file.filename or "upload.jpg"
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/stream/upload-video")
 async def upload_video(file: UploadFile = File(...)) -> Dict[str, Any]:
     raw_bytes = await file.read()
@@ -331,8 +378,26 @@ async def upload_video(file: UploadFile = File(...)) -> Dict[str, Any]:
     return {"video_id": video_id, "filename": file.filename or dest_path.name}
 
 
+def _read_and_process_frame(cap: cv2.VideoCapture, line_ratio: float) -> Optional[bytes]:
+    ret, frame = cap.read()
+    if not ret:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        ret, frame = cap.read()
+        if not ret:
+            return None
+
+    with state.inference_lock:
+        annotated_frame, _, _ = pipeline.process_frame(frame, line_ratio=line_ratio)
+
+    ok, buffer = cv2.imencode(".jpg", annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    if not ok:
+        return b""
+    return buffer.tobytes()
+
+
 @app.get("/api/stream/video")
 async def stream_video(
+    request: Request,
     source: Literal["demo", "uploaded"] = Query("demo"),
     video_id: Optional[str] = Query(None),
     line_ratio: Optional[float] = Query(None, ge=0.3, le=0.9),
@@ -351,31 +416,30 @@ async def stream_video(
     active_line_ratio = float(line_ratio if line_ratio is not None else state.line_ratio)
 
     async def frame_generator():
-        cap = cv2.VideoCapture(str(target_path))
+        cap = await asyncio.to_thread(cv2.VideoCapture, str(target_path))
         if not cap.isOpened():
-            cap.release()
+            await asyncio.to_thread(cap.release)
             return
 
         fps_timer = time.time()
         frame_count = 0
         try:
             while cap.isOpened():
-                ret, frame = cap.read()
-                if not ret:
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                    continue
+                if await request.is_disconnected():
+                    break
 
-                annotated_frame, _, _ = pipeline.process_frame(
-                    frame, line_ratio=active_line_ratio
+                jpg_bytes = await asyncio.to_thread(
+                    _read_and_process_frame, cap, active_line_ratio
                 )
+                if jpg_bytes is None:
+                    break
+
                 frame_count += 1
                 elapsed = time.time() - fps_timer
                 if elapsed > 0:
                     state.last_fps = frame_count / elapsed
 
-                ok, buffer = cv2.imencode(".jpg", annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-                if ok:
-                    jpg_bytes = buffer.tobytes()
+                if jpg_bytes:
                     yield (
                         b"--frame\r\n"
                         b"Content-Type: image/jpeg\r\n\r\n" + jpg_bytes + b"\r\n"
@@ -383,12 +447,40 @@ async def stream_video(
 
                 await asyncio.sleep(0.03)
         finally:
-            cap.release()
+            await asyncio.to_thread(cap.release)
 
     return StreamingResponse(
         frame_generator(),
         media_type="multipart/x-mixed-replace; boundary=frame",
     )
+
+
+def _process_webcam_frame_sync(raw_bytes: bytes, line_ratio: float) -> Dict[str, Any]:
+    np_arr = np.frombuffer(raw_bytes, np.uint8)
+    frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    if frame is None:
+        raise ValueError("Frame tidak valid.")
+
+    t0 = time.time()
+    with state.inference_lock:
+        annotated_frame, alerts, _ = pipeline.process_frame(frame, line_ratio=line_ratio)
+        total_counted = int(pipeline.detector.total_counted)
+        serialized_alerts = [_serialize_alert(a) for a in alerts[:6]]
+
+    dt = max(0.001, time.time() - t0)
+    state.last_fps = min(60.0, 1.0 / dt)
+
+    ok, buffer = cv2.imencode(".jpg", annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+    if not ok:
+        raise RuntimeError("Gagal mengenkode frame teranotasi.")
+
+    b64 = base64.b64encode(buffer.tobytes()).decode("ascii")
+    return {
+        "annotated_frame_data_url": f"data:image/jpeg;base64,{b64}",
+        "alerts": serialized_alerts,
+        "total_counted": total_counted,
+        "fps": round(state.last_fps, 1),
+    }
 
 
 @app.post("/api/stream/frame")
@@ -400,38 +492,25 @@ async def process_webcam_frame(
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Frame gambar kosong.")
 
-    np_arr = np.frombuffer(raw_bytes, np.uint8)
-    frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
-    if frame is None:
-        raise HTTPException(status_code=400, detail="Frame tidak valid.")
-
     active_line_ratio = float(line_ratio if line_ratio is not None else state.line_ratio)
-    t0 = time.time()
-    annotated_frame, alerts, _ = pipeline.process_frame(frame, line_ratio=active_line_ratio)
-    dt = max(0.001, time.time() - t0)
-    state.last_fps = min(60.0, 1.0 / dt)
-
-    ok, buffer = cv2.imencode(".jpg", annotated_frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
-    if not ok:
-        raise HTTPException(status_code=500, detail="Gagal mengenkode frame teranotasi.")
-
-    b64 = base64.b64encode(buffer.tobytes()).decode("ascii")
-    return {
-        "annotated_frame_data_url": f"data:image/jpeg;base64,{b64}",
-        "alerts": [_serialize_alert(a) for a in alerts[:6]],
-        "total_counted": int(pipeline.detector.total_counted),
-        "fps": round(state.last_fps, 1),
-    }
+    try:
+        return await asyncio.to_thread(_process_webcam_frame_sync, raw_bytes, active_line_ratio)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.get("/api/stream/alerts")
-async def stream_alerts() -> StreamingResponse:
+async def stream_alerts(request: Request) -> StreamingResponse:
     async def event_generator():
         while True:
+            if await request.is_disconnected():
+                break
             payload = {
                 "fps": round(state.last_fps, 1),
                 "total_counted": int(pipeline.detector.total_counted),
-                "alerts": [_serialize_alert(a) for a in pipeline.recent_alerts[:6]],
+                "alerts": [_serialize_alert(a) for a in list(pipeline.recent_alerts)[:6]],
             }
             yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
             await asyncio.sleep(1.0)
@@ -446,28 +525,32 @@ def get_violations(limit: int = Query(100, ge=1, le=500)) -> Dict[str, Any]:
     for _, row in df.iterrows():
         raw_val = row.get("gemini_safety_validation")
         parsed_json: Dict[str, Any] = {}
-        if isinstance(raw_val, str) and raw_val.strip():
-            try:
-                parsed_json = json.loads(raw_val)
-            except json.JSONDecodeError:
-                parsed_json = {"raw": raw_val}
-        elif isinstance(raw_val, dict):
+        if isinstance(raw_val, dict):
             parsed_json = raw_val
+        elif raw_val is not None and not pd.isna(raw_val):
+            raw_text = str(raw_val).strip()
+            if raw_text:
+                try:
+                    parsed_json = json.loads(raw_text)
+                except json.JSONDecodeError:
+                    parsed_json = {"raw": raw_text}
 
+        rider_path = row.get("evidence_rider_path")
+        plate_path = row.get("evidence_plate_path")
         items.append(
             {
-                "id": int(row["id"]),
-                "timestamp": str(row["timestamp"]),
-                "track_id": int(row["track_id"]) if row["track_id"] is not None else None,
-                "vehicle_type": str(row["vehicle_type"]),
-                "license_plate": str(row["license_plate"] or "TIDAK_TERBACA"),
-                "violation_type": str(row["violation_type"]),
-                "helmet_status": str(row["helmet_status"] or "TIDAK_DIKETAHUI"),
-                "gemini_confidence": float(row["gemini_confidence"] or 0.0),
-                "severity": str(row["severity"] or "MEDIUM"),
-                "status_tilang": str(row["status_tilang"] or "PENDING_REVIEW"),
-                "rider_image_url": _to_media_url(row.get("evidence_rider_path")),
-                "plate_image_url": _to_media_url(row.get("evidence_plate_path")),
+                "id": _safe_int(row.get("id"), 0),
+                "timestamp": _safe_str(row.get("timestamp")),
+                "track_id": _safe_int(row.get("track_id"), None),
+                "vehicle_type": _safe_str(row.get("vehicle_type")),
+                "license_plate": _safe_str(row.get("license_plate"), "TIDAK_TERBACA") or "TIDAK_TERBACA",
+                "violation_type": _safe_str(row.get("violation_type")),
+                "helmet_status": _safe_str(row.get("helmet_status"), "TIDAK_DIKETAHUI") or "TIDAK_DIKETAHUI",
+                "gemini_confidence": _safe_float(row.get("gemini_confidence"), 0.0),
+                "severity": _safe_str(row.get("severity"), "MEDIUM") or "MEDIUM",
+                "status_tilang": _safe_str(row.get("status_tilang"), "PENDING_REVIEW") or "PENDING_REVIEW",
+                "rider_image_url": _to_media_url(_safe_str(rider_path) or None),
+                "plate_image_url": _to_media_url(_safe_str(plate_path) or None),
                 "gemini_safety_validation": parsed_json,
             }
         )
@@ -526,8 +609,8 @@ async def verify_document(
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"Gagal membaca gambar dokumen: {exc}") from exc
 
-    doc_res, match_status, row_id = pipeline.verify_document(
-        doc_input, target_detected_plate=target_plate
+    doc_res, match_status, row_id = await asyncio.to_thread(
+        pipeline.verify_document, doc_input, target_plate
     )
     return {
         "row_id": int(row_id),
@@ -540,7 +623,9 @@ async def verify_document(
 @app.get("/api/stats")
 def get_stats() -> Dict[str, Any]:
     stats = db_manager.get_system_statistics()
-    mod_report = state.moderator.generate_moderation_report(state.collection)
+    with state.collection_lock:
+        mod_report = state.moderator.generate_moderation_report(state.collection)
+        collection_count = len(state.collection)
     return {
         "total_vehicles": int(stats["total_vehicles"]),
         "total_violations": int(stats["total_violations"]),
@@ -549,7 +634,7 @@ def get_stats() -> Dict[str, Any]:
         "compliance_rate": float(stats["compliance_rate"]),
         "detector_total_counted": int(pipeline.detector.total_counted),
         "recent_alerts_count": len(pipeline.recent_alerts),
-        "collection_count": len(state.collection),
+        "collection_count": collection_count,
         "moderation_report": mod_report,
     }
 
@@ -559,19 +644,21 @@ def get_collection(
     tag: Optional[str] = Query(None),
     kategori: Optional[str] = Query(None),
 ) -> Dict[str, Any]:
-    if tag and tag.strip():
-        photos = state.collection.cari_by_tag(tag)
-    elif kategori and kategori != "Semua Kategori":
-        photos = state.collection.filter_kategori(kategori)
-    else:
-        photos = [photo for photo in state.collection]
+    with state.collection_lock:
+        if tag and tag.strip():
+            photos = state.collection.cari_by_tag(tag)
+        elif kategori and kategori != "Semua Kategori":
+            photos = state.collection.filter_kategori(kategori)
+        else:
+            photos = [photo for photo in state.collection]
 
-    popular = [{"tag": t, "count": c} for t, c in state.collection.get_popular_tags(top_n=8)]
-    mod_report = state.moderator.generate_moderation_report(state.collection)
+        popular = [{"tag": t, "count": c} for t, c in state.collection.get_popular_tags(top_n=8)]
+        mod_report = state.moderator.generate_moderation_report(state.collection)
+        serialized_items = [_serialize_photo_result(p) for p in photos]
 
     return {
-        "items": [_serialize_photo_result(p) for p in photos],
-        "total": len(photos),
+        "items": serialized_items,
+        "total": len(serialized_items),
         "popular_tags": popular,
         "moderation_report": mod_report,
     }
@@ -579,10 +666,11 @@ def get_collection(
 
 @app.get("/api/collection/export/csv")
 def export_collection_csv() -> FileResponse:
-    if len(state.collection) == 0:
-        raise HTTPException(status_code=400, detail="Koleksi masih kosong.")
-    out_csv = EXPORTS_DIR / f"koleksi_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-    exported = state.exporter.export_to_csv(state.collection, out_csv)
+    with state.collection_lock:
+        if len(state.collection) == 0:
+            raise HTTPException(status_code=400, detail="Koleksi masih kosong.")
+        out_csv = EXPORTS_DIR / f"koleksi_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        exported = state.exporter.export_to_csv(state.collection, out_csv)
     return FileResponse(
         path=str(exported),
         media_type="text/csv",
