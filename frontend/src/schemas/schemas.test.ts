@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AppConfigSchema,
   BatchAnalyzeResponseSchema,
+  ChatRequestSchema,
+  ChatResponseSchema,
   CollectionResponseSchema,
   CompareProvidersResponseSchema,
   DocumentVerifyFormSchema,
@@ -166,5 +168,33 @@ describe('Zod Schemas Validation', () => {
       tag_agreement_rate: 33.3,
     });
     expect(comp.success).toBe(true);
+  });
+
+  it('validates ChatRequestSchema and ChatResponseSchema', () => {
+    expect(
+      ChatRequestSchema.safeParse({
+        message: '  Apa pasal helm SNI?  ',
+        history: [{ role: 'user', content: 'Halo' }],
+      }).success
+    ).toBe(true);
+
+    expect(
+      ChatRequestSchema.safeParse({
+        message: '   ',
+        history: [],
+      }).success
+    ).toBe(false);
+
+    expect(
+      ChatResponseSchema.safeParse({
+        reply: 'Pasal 291 UU LLAJ.',
+        provider: 'Gemini',
+        model: 'gemini-3.1-flash-lite',
+        grounded_with_search: true,
+        guardrail_blocked: false,
+        sources: [{ title: 'UU LLAJ', uri: 'https://example.go.id', source_type: 'web' }],
+        context_used: ['kb:helm_sni'],
+      }).success
+    ).toBe(true);
   });
 });
