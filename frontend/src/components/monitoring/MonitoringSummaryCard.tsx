@@ -1,4 +1,6 @@
+import { motion } from 'motion/react';
 import { Activity, AlertTriangle, Car, FolderCheck, ShieldCheck } from 'lucide-react';
+import { kpiGridVariants } from '../../lib/motion';
 import { useCollectionStore, useConfigStore, useMonitoringStore } from '../../store';
 import { MetricCard } from '../common/MetricCard';
 
@@ -13,7 +15,12 @@ export function MonitoringSummaryCard() {
   const complianceRate = stats?.compliance_rate ?? 100;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <motion.div
+      variants={kpiGridVariants}
+      initial="hidden"
+      animate="show"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+    >
       <MetricCard
         label="Total Kendaraan"
         value={totalVehicles}
@@ -43,6 +50,6 @@ export function MonitoringSummaryCard() {
         <Activity className="h-3.5 w-3.5" />
         <span>Metrik sinkron dengan SQLite & pipeline real-time</span>
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { tabContentVariants } from '../../lib/motion';
 import { useMonitoringStore } from '../../store';
 import { MonitoringSummaryCard } from './MonitoringSummaryCard';
 import { SourceSelector } from './SourceSelector';
@@ -30,7 +32,17 @@ export function MonitoringTab() {
         </div>
       )}
 
-      {isImageMode ? <StaticInspectionView key={sourceType} /> : <VideoStreamView />}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={sourceType}
+          variants={tabContentVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          {isImageMode ? <StaticInspectionView /> : <VideoStreamView />}
+        </motion.div>
+      </AnimatePresence>
     </section>
   );
 }

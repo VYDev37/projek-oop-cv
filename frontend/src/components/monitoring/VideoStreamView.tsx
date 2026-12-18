@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BellRing, Loader2, Play, Square, Upload } from 'lucide-react';
 import { useLiveAlerts } from '../../hooks/useLiveAlerts';
 import { useWebcam } from '../../hooks/useWebcam';
+import { alertItemVariants } from '../../lib/motion';
 import { useConfigStore, useMonitoringStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -198,32 +200,39 @@ export function VideoStreamView() {
 
           {recentAlerts.length > 0 ? (
             <div className="space-y-2.5">
-              {recentAlerts.slice(0, 4).map((alert) => (
-                <div
-                  key={`${alert.id}-${alert.timestamp}`}
-                  className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-900/60 dark:bg-rose-950/30"
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <StatusBadge label={alert.violation_type} variant="danger" />
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {alert.timestamp}
-                    </span>
-                  </div>
-                  <p className="text-slate-700 dark:text-slate-200">
-                    <strong>Kendaraan:</strong> {alert.vehicle_type} (Track #{alert.track_id})
-                  </p>
-                  <p className="text-slate-700 dark:text-slate-200">
-                    <strong>Plat Nomor (OCR):</strong>{' '}
-                    <code className="rounded bg-slate-900/10 px-1 py-0.5 font-mono dark:bg-white/10">
-                      {alert.license_plate}
-                    </code>
-                  </p>
-                  <p className="text-slate-600 dark:text-slate-300">
-                    <strong>Keparahan:</strong> {alert.severity} | <strong>Tindakan:</strong>{' '}
-                    {alert.recommended_action}
-                  </p>
-                </div>
-              ))}
+              <AnimatePresence initial={false} mode="popLayout">
+                {recentAlerts.slice(0, 4).map((alert) => (
+                  <motion.div
+                    key={`${alert.id}-${alert.timestamp}`}
+                    layout="position"
+                    variants={alertItemVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs transition-shadow hover:shadow-xs dark:border-rose-900/60 dark:bg-rose-950/30"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <StatusBadge label={alert.violation_type} variant="danger" />
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {alert.timestamp}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-200">
+                      <strong>Kendaraan:</strong> {alert.vehicle_type} (Track #{alert.track_id})
+                    </p>
+                    <p className="text-slate-700 dark:text-slate-200">
+                      <strong>Plat Nomor (OCR):</strong>{' '}
+                      <code className="rounded bg-slate-900/10 px-1 py-0.5 font-mono dark:bg-white/10">
+                        {alert.license_plate}
+                      </code>
+                    </p>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      <strong>Keparahan:</strong> {alert.severity} | <strong>Tindakan:</strong>{' '}
+                      {alert.recommended_action}
+                    </p>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           ) : (
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">

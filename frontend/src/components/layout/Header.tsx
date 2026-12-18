@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import {
   AlertOctagon,
   BarChart3,
@@ -8,6 +9,7 @@ import {
   Video,
 } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import { TRANSITION_TAB_INDICATOR } from '../../lib/motion';
 import { useConfigStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -63,7 +65,7 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             aria-label="Toggle tema terang/gelap"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -72,7 +74,11 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
       </div>
 
       {/* Tab Navigation */}
-      <nav className="flex gap-1 overflow-x-auto px-6 pb-0" aria-label="Navigasi utama">
+      <nav
+        className="flex gap-1 overflow-x-auto px-6 pb-0"
+        aria-label="Navigasi utama"
+        role="tablist"
+      >
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -80,16 +86,25 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition sm:text-sm',
+                'relative inline-flex shrink-0 items-center gap-2 px-4 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-inset sm:text-sm',
                 isActive
-                  ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'text-blue-600 dark:text-blue-400'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
               )}
             >
               <Icon className="h-4 w-4" />
               {tab.label}
+              {isActive && (
+                <motion.span
+                  layoutId="active-main-tab-indicator"
+                  transition={TRANSITION_TAB_INDICATOR}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                />
+              )}
             </button>
           );
         })}

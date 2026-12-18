@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronDown, ChevronRight, ShieldAlert, X } from 'lucide-react';
+import { TRANSITION_FAST } from '../../lib/motion';
 import type { ViolationRecord } from '../../schemas';
 import { StatusBadge } from '../common/StatusBadge';
 
 interface ForensicDetailPanelProps {
   record: ViolationRecord;
+  onClose?: () => void;
 }
 
-export function ForensicDetailPanel({ record }: ForensicDetailPanelProps) {
+export function ForensicDetailPanel({ record, onClose }: ForensicDetailPanelProps) {
   const [showJson, setShowJson] = useState(false);
 
   return (
@@ -19,10 +22,22 @@ export function ForensicDetailPanel({ record }: ForensicDetailPanelProps) {
             Peninjauan Bukti Forensik Pelanggaran #{record.id}
           </h3>
         </div>
-        <StatusBadge
-          label={record.status_tilang}
-          variant={record.violation_type === 'PATUH' ? 'success' : 'danger'}
-        />
+        <div className="flex items-center gap-2">
+          <StatusBadge
+            label={record.status_tilang}
+            variant={record.violation_type === 'PATUH' ? 'success' : 'danger'}
+          />
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup panel bukti forensik"
+              className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
@@ -108,11 +123,19 @@ export function ForensicDetailPanel({ record }: ForensicDetailPanelProps) {
               )}
               Payload Structured JSON Validation
             </button>
-            {showJson && (
-              <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-emerald-300 dark:border-slate-800">
-                {JSON.stringify(record.gemini_safety_validation, null, 2)}
-              </pre>
-            )}
+            <AnimatePresence initial={false}>
+              {showJson && (
+                <motion.pre
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={TRANSITION_FAST}
+                  className="mt-2 max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-950 p-3 font-mono text-[11px] text-emerald-300 dark:border-slate-800"
+                >
+                  {JSON.stringify(record.gemini_safety_validation, null, 2)}
+                </motion.pre>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

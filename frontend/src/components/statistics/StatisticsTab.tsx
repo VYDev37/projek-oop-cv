@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import { motion } from 'motion/react';
 import { AlertTriangle, Car, FolderCheck, ShieldCheck } from 'lucide-react';
+import { kpiGridVariants } from '../../lib/motion';
 import { useCollectionStore } from '../../store';
 import { MetricCard } from '../common/MetricCard';
 import { CollectionGallery } from './CollectionGallery';
@@ -22,7 +24,12 @@ export function StatisticsTab() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <motion.div
+        variants={kpiGridVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+      >
         <MetricCard
           label="Total Kendaraan Terhitung"
           value={stats?.total_vehicles ?? 0}
@@ -47,7 +54,7 @@ export function StatisticsTab() {
           icon={<FolderCheck className="h-4 w-4" />}
           accent="amber"
         />
-      </div>
+      </motion.div>
 
       <TrafficCharts stats={stats} />
 

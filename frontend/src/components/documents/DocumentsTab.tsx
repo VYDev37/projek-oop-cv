@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { panelSlideVariants } from '../../lib/motion';
 import { useDocumentStore } from '../../store';
 import { DocumentResultCard } from './DocumentResultCard';
 import { DocumentUploadForm } from './DocumentUploadForm';
@@ -26,13 +28,30 @@ export function DocumentsTab() {
       <div className="grid gap-5 lg:grid-cols-2">
         <DocumentUploadForm />
         <div>
-          {result ? (
-            <DocumentResultCard result={result} />
-          ) : (
-            <div className="flex h-full min-h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-400 dark:border-slate-700 dark:bg-slate-900">
-              Pilih sampel atau unggah dokumen di sebelah kiri, lalu klik &ldquo;Verifikasi Keabsahan Dokumen&rdquo;.
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            {result ? (
+              <motion.div
+                key={`doc-${result.row_id}`}
+                variants={panelSlideVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
+                <DocumentResultCard result={result} />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="doc-empty"
+                variants={panelSlideVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="flex h-full min-h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-400 dark:border-slate-700 dark:bg-slate-900"
+              >
+                Pilih sampel atau unggah dokumen di sebelah kiri, lalu klik &ldquo;Verifikasi Keabsahan Dokumen&rdquo;.
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </section>

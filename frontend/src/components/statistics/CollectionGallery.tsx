@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
+import { motion } from 'motion/react';
 import { Download, Search, Tag } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
+import { galleryCardVariants, TRANSITION_FAST } from '../../lib/motion';
 import { useCollectionStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -91,7 +93,7 @@ export function CollectionGallery() {
               key={item.tag}
               type="button"
               onClick={() => setSearchTag(item.tag)}
-              className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+              className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
             >
               #{item.tag} ({item.count})
             </button>
@@ -118,9 +120,14 @@ export function CollectionGallery() {
           {photos.map((photo, index) => {
             const imgSrc = photo.annotated_image_url ?? photo.image_url;
             return (
-              <article
+              <motion.article
                 key={`${photo.timestamp}-${index}`}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950"
+                variants={galleryCardVariants}
+                initial="initial"
+                animate="animate"
+                transition={{ ...TRANSITION_FAST, delay: Math.min(index * 0.03, 0.18) }}
+                whileHover={{ y: -2 }}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition-shadow duration-200 hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-950 dark:hover:border-blue-700/60"
               >
                 {imgSrc && (
                   <img
@@ -150,7 +157,7 @@ export function CollectionGallery() {
                     {photo.caption}
                   </p>
                 </div>
-              </article>
+              </motion.article>
             );
           })}
         </div>

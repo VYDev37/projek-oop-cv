@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Download, FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { panelSlideVariants } from '../../lib/motion';
 import { useViolationsStore } from '../../store';
 import { ForensicDetailPanel } from './ForensicDetailPanel';
 import { ViolationsTable } from './ViolationsTable';
@@ -73,10 +75,25 @@ export function ViolationsTab() {
       <ViolationsTable
         items={items}
         selectedId={selectedId}
-        onSelect={(id) => selectViolation(id)}
+        onSelect={(id) => selectViolation(id === selectedId ? null : id)}
       />
 
-      {selectedRecord && <ForensicDetailPanel record={selectedRecord} />}
+      <AnimatePresence mode="wait">
+        {selectedRecord && (
+          <motion.div
+            key={selectedRecord.id}
+            variants={panelSlideVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+          >
+            <ForensicDetailPanel
+              record={selectedRecord}
+              onClose={() => selectViolation(null)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

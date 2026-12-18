@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { DocumentsTab } from './components/documents/DocumentsTab';
 import { Header, type AppTabId } from './components/layout/Header';
@@ -7,6 +8,7 @@ import { MonitoringTab } from './components/monitoring/MonitoringTab';
 import { StatisticsTab } from './components/statistics/StatisticsTab';
 import { ViolationsTab } from './components/violations/ViolationsTab';
 import { useTheme } from './hooks/useTheme';
+import { tabContentVariants } from './lib/motion';
 import { useCollectionStore, useConfigStore } from './store';
 
 export function App() {
@@ -23,29 +25,41 @@ export function App() {
   }, [fetchConfig, fetchStats]);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Sidebar />
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <Sidebar />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Header activeTab={activeTab} onTabChange={setActiveTab} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Header activeTab={activeTab} onTabChange={setActiveTab} />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
-          {configError && (
-            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-              Peringatan koneksi backend: {configError}. Pastikan server FastAPI berjalan di port
-              8000 (`uv run uvicorn api:app --reload --port 8000`).
-            </div>
-          )}
+          <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+            {configError && (
+              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                Peringatan koneksi backend: {configError}. Pastikan server FastAPI berjalan di port
+                8000 (`uv run uvicorn api:app --reload --port 8000`).
+              </div>
+            )}
 
-          <ErrorBoundary fallbackTitle="Gagal memuat modul tampilan">
-            {activeTab === 'monitoring' && <MonitoringTab />}
-            {activeTab === 'violations' && <ViolationsTab />}
-            {activeTab === 'documents' && <DocumentsTab />}
-            {activeTab === 'statistics' && <StatisticsTab />}
-          </ErrorBoundary>
-        </main>
+            <ErrorBoundary fallbackTitle="Gagal memuat modul tampilan">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeTab}
+                  variants={tabContentVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                >
+                  {activeTab === 'monitoring' && <MonitoringTab />}
+                  {activeTab === 'violations' && <ViolationsTab />}
+                  {activeTab === 'documents' && <DocumentsTab />}
+                  {activeTab === 'statistics' && <StatisticsTab />}
+                </motion.div>
+              </AnimatePresence>
+            </ErrorBoundary>
+          </main>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
 
