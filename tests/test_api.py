@@ -176,3 +176,34 @@ def test_violations_handles_null_track_id_and_nan_fields(monkeypatch):
     assert items[0]["rider_image_url"] is None
     assert items[0]["plate_image_url"] is None
     assert items[0]["gemini_safety_validation"] == {}
+
+
+def test_inspect_image_empty_and_oversized_rejected(monkeypatch):
+    empty_resp = client.post(
+        "/api/inspect/image",
+        files={"file": ("empty.jpg", b"", "image/jpeg")},
+    )
+    assert empty_resp.status_code == 400
+
+    monkeypatch.setattr(api_module, "MAX_IMAGE_UPLOAD_BYTES", 16)
+    oversized_resp = client.post(
+        "/api/inspect/image",
+        files={"file": ("big.jpg", _make_jpeg_bytes(), "image/jpeg")},
+    )
+    assert oversized_resp.status_code == 413
+
+
+def test_stream_video_missing_id_returns_404():
+    resp = client.get("/api/stream/video?source=uploaded&video_id=nonexistent_id")
+    assert resp.status_code == 404
+
+
+def test_database_parameterized_limit(tmp_path):
+    from database import DatabaseManager
+
+    db = DatabaseManager(tmp_path / "param_limit.db")
+    db.log_violation(vehicle_type="motorcycle", violation_type="TANPA_HELM")
+    db.log_violation(vehicle_type="motorcycle", violation_type="TANPA_HELM")
+
+    df = db.get_violations_dataframe(limit=1)
+    assert len(df) == 1

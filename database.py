@@ -235,27 +235,33 @@ class DatabaseManager:
         """Mengambil data pelanggaran sebagai Pandas DataFrame."""
         with self._connection() as conn:
             query = "SELECT * FROM violations ORDER BY id DESC"
-            if limit:
-                query += f" LIMIT {limit}"
-            df = pd.read_sql_query(query, conn)
+            if limit is not None:
+                query += " LIMIT ?"
+                df = pd.read_sql_query(query, conn, params=(int(limit),))
+            else:
+                df = pd.read_sql_query(query, conn)
         return df
 
     def get_traffic_logs_dataframe(self, limit: Optional[int] = None) -> pd.DataFrame:
         """Mengambil data log arus lalu lintas sebagai Pandas DataFrame."""
         with self._connection() as conn:
             query = "SELECT * FROM traffic_logs ORDER BY id DESC"
-            if limit:
-                query += f" LIMIT {limit}"
-            df = pd.read_sql_query(query, conn)
+            if limit is not None:
+                query += " LIMIT ?"
+                df = pd.read_sql_query(query, conn, params=(int(limit),))
+            else:
+                df = pd.read_sql_query(query, conn)
         return df
 
     def get_document_validations_dataframe(self, limit: Optional[int] = None) -> pd.DataFrame:
         """Mengambil data log validasi dokumen sebagai Pandas DataFrame."""
         with self._connection() as conn:
             query = "SELECT * FROM document_validations ORDER BY id DESC"
-            if limit:
-                query += f" LIMIT {limit}"
-            df = pd.read_sql_query(query, conn)
+            if limit is not None:
+                query += " LIMIT ?"
+                df = pd.read_sql_query(query, conn, params=(int(limit),))
+            else:
+                df = pd.read_sql_query(query, conn)
         return df
 
     def export_violations_to_csv(self, output_path: Optional[Path] = None) -> Path:

@@ -18,7 +18,7 @@ import {
   type GeminiModel,
   type VisionStrategy,
 } from '../../schemas';
-import { useConfigStore } from '../../store';
+import { useCollectionStore, useConfigStore, useMonitoringStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
 export function Sidebar() {
@@ -40,19 +40,60 @@ export function Sidebar() {
 
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [draftConf, setDraftConf] = useState<number | null>(null);
+  const [draftLinePct, setDraftLinePct] = useState<number | null>(null);
+
+  const displayedConf = draftConf ?? confThreshold;
+  const displayedLinePct = draftLinePct ?? Math.round(lineRatio * 100);
+
+  const commitConf = async () => {
+    if (draftConf === null) return;
+    const nextConf = draftConf;
+    setDraftConf(null);
+    if (nextConf !== confThreshold) {
+      await updateConfig({ conf_threshold: nextConf });
+    }
+  };
+
+  const commitLine = async () => {
+    if (draftLinePct === null) return;
+    const nextRatio = draftLinePct / 100;
+    setDraftLinePct(null);
+    if (Math.abs(nextRatio - lineRatio) > 0.001) {
+      await updateConfig({ line_ratio: nextRatio });
+    }
+  };
 
   const handleSaveApiKey = async () => {
     await updateConfig({ gemini_api_key: apiKeyInput });
     setApiKeyInput('');
   };
 
+  const handleResetAll = async () => {
+    await resetSystem();
+    useMonitoringStore.getState().resetLiveState();
+    await Promise.all([
+      useCollectionStore.getState().fetchStats(),
+      useCollectionStore.getState().fetchCollection(),
+    ]);
+  };
+
   return (
-    <aside
-      className={cn(
-        'fixed inset-y-0 left-0 z-30 flex w-80 flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:static',
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:hidden'
+    <>
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Tutup panel kontrol"
+          onClick={toggleSidebar}
+          className="fixed inset-0 z-20 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+        />
       )}
-    >
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 flex w-80 flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:static',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:hidden'
+        )}
+      >
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-xs">
@@ -196,7 +237,7 @@ export function Sidebar() {
             <div className="flex justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">YOLO Confidence</span>
               <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
-                {confThreshold.toFixed(2)}
+                {displayedConf.toFixed(2)}
               </span>
             </div>
             <input
@@ -204,10 +245,11 @@ export function Sidebar() {
               min={0.1}
               max={0.9}
               step={0.05}
-              value={confThreshold}
-              onChange={(e) =>
-                void updateConfig({ conf_threshold: Number.parseFloat(e.target.value) })
-              }
+              value={displayedConf}
+              onChange={(e) => setDraftConf(Number.parseFloat(e.target.value))}
+              onPointerUp={() => void commitConf()}
+              onKeyUp={() => void commitConf()}
+              onBlur={() => void commitConf()}
               className="w-full accent-blue-600"
             />
           </div>
@@ -216,7 +258,7 @@ export function Sidebar() {
             <div className="flex justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">Garis Hitung Virtual</span>
               <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
-                {Math.round(lineRatio * 100)}%
+                {displayedLinePct}%
               </span>
             </div>
             <input
@@ -224,10 +266,11 @@ export function Sidebar() {
               min={30}
               max={90}
               step={5}
-              value={Math.round(lineRatio * 100)}
-              onChange={(e) =>
-                void updateConfig({ line_ratio: Number.parseInt(e.target.value, 10) / 100 })
-              }
+              value={displayedLinePct}
+              onChange={(e) => setDraftLinePct(Number.parseInt(e.target.value, 10))}
+              onPointerUp={() => void commitLine()}
+              onKeyUp={() => void commitLine()}
+              onBlur={() => void commitLine()}
               className="w-full accent-blue-600"
             />
           </div>
@@ -258,14 +301,15 @@ export function Sidebar() {
           <button
             type="button"
             disabled={isSaving}
-            onClick={() => void resetSystem()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            onClick={() => void handleResetAll()}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Penghitung & Koleksi
           </button>
         </section>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

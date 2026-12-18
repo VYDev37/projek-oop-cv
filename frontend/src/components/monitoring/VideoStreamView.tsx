@@ -10,6 +10,7 @@ import { StatusBadge } from '../common/StatusBadge';
 export function VideoStreamView() {
   const sourceType = useMonitoringStore((s) => s.sourceType);
   const isStreaming = useMonitoringStore((s) => s.isStreaming);
+  const sseStatus = useMonitoringStore((s) => s.sseStatus);
   const uploadedVideoId = useMonitoringStore((s) => s.uploadedVideoId);
   const uploadedVideoName = useMonitoringStore((s) => s.uploadedVideoName);
   const isUploadingVideo = useMonitoringStore((s) => s.isUploadingVideo);
@@ -33,11 +34,23 @@ export function VideoStreamView() {
     if (!isWebcamMode || !isStreaming || !isActive) return;
 
     let cancelled = false;
+    let consecutiveFailures = 0;
+
     const tick = async () => {
       if (cancelled) return;
       const blob = await captureBlob();
       if (blob && !cancelled) {
-        await sendWebcamFrame(blob, lineRatio);
+        const ok = await sendWebcamFrame(blob, lineRatio);
+        if (ok) {
+          consecutiveFailures = 0;
+        } else {
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= 3) {
+            setStreaming(false);
+            stopCamera();
+            return;
+          }
+        }
       }
       if (!cancelled) {
         window.setTimeout(() => void tick(), 350);
@@ -49,7 +62,16 @@ export function VideoStreamView() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isWebcamMode, isStreaming, isActive, captureBlob, sendWebcamFrame, lineRatio]);
+  }, [
+    isWebcamMode,
+    isStreaming,
+    isActive,
+    captureBlob,
+    sendWebcamFrame,
+    lineRatio,
+    setStreaming,
+    stopCamera,
+  ]);
 
   useEffect(() => {
     if (!isWebcamMode) {
@@ -193,10 +215,18 @@ export function VideoStreamView() {
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
-            <BellRing className="h-4 w-4 text-rose-500" />
-            Umpan Pelanggaran Langsung
-          </h3>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
+              <BellRing className="h-4 w-4 text-rose-500" />
+              Umpan Pelanggaran Langsung
+            </h3>
+            {isStreaming && !isWebcamMode && sseStatus !== 'idle' && (
+              <StatusBadge
+                label={sseStatus === 'connected' ? 'SSE Aktif' : 'Menghubungkan ulang...'}
+                variant={sseStatus === 'connected' ? 'success' : 'warning'}
+              />
+            )}
+          </div>
 
           {recentAlerts.length > 0 ? (
             <div className="space-y-2.5">

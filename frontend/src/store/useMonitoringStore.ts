@@ -16,9 +16,12 @@ export type MonitoringSourceType =
   | 'upload_photo'
   | 'camera_photo';
 
+export type SseConnectionStatus = 'idle' | 'connected' | 'reconnecting';
+
 export interface MonitoringState {
   sourceType: MonitoringSourceType;
   isStreaming: boolean;
+  sseStatus: SseConnectionStatus;
   uploadedVideoId: string | null;
   uploadedVideoName: string | null;
   fps: number;
@@ -34,14 +37,16 @@ export interface MonitoringState {
 export interface MonitoringActions {
   setSourceType: (sourceType: MonitoringSourceType) => void;
   setStreaming: (streaming: boolean) => void;
+  setSseStatus: (status: SseConnectionStatus) => void;
   uploadVideo: (file: File) => Promise<void>;
   inspectImage: (file: Blob, filename?: string) => Promise<void>;
-  sendWebcamFrame: (blob: Blob, lineRatio: number) => Promise<void>;
+  sendWebcamFrame: (blob: Blob, lineRatio: number) => Promise<boolean>;
   pushLiveAlerts: (payload: {
     fps: number;
     total_counted: number;
     alerts: ViolationAlert[];
   }) => void;
+  resetLiveState: () => void;
   clearInspection: () => void;
   clearError: () => void;
 }
@@ -52,6 +57,7 @@ export const useMonitoringStore = create<MonitoringStore>()(
   subscribeWithSelector((set) => ({
     sourceType: 'demo_video',
     isStreaming: false,
+    sseStatus: 'idle',
     uploadedVideoId: null,
     uploadedVideoName: null,
     fps: 0,
@@ -74,8 +80,11 @@ export const useMonitoringStore = create<MonitoringStore>()(
     setStreaming: (isStreaming) =>
       set((state) => ({
         isStreaming,
+        sseStatus: isStreaming ? state.sseStatus : 'idle',
         webcamAnnotatedFrame: isStreaming ? state.webcamAnnotatedFrame : null,
       })),
+
+    setSseStatus: (sseStatus) => set({ sseStatus }),
 
     uploadVideo: async (file) => {
       set({ isUploadingVideo: true, error: null });
@@ -131,11 +140,14 @@ export const useMonitoringStore = create<MonitoringStore>()(
           recentAlerts: res.alerts,
           totalCounted: res.total_counted,
           fps: res.fps,
+          error: null,
         });
+        return true;
       } catch (err) {
         set({
           error: err instanceof Error ? err.message : 'Gagal memproses frame webcam',
         });
+        return false;
       }
     },
 
@@ -144,6 +156,20 @@ export const useMonitoringStore = create<MonitoringStore>()(
         fps: payload.fps,
         totalCounted: payload.total_counted,
         recentAlerts: payload.alerts,
+      }),
+
+    resetLiveState: () =>
+      set({
+        isStreaming: false,
+        sseStatus: 'idle',
+        uploadedVideoId: null,
+        uploadedVideoName: null,
+        fps: 0,
+        totalCounted: 0,
+        recentAlerts: [],
+        webcamAnnotatedFrame: null,
+        inspectionResult: null,
+        error: null,
       }),
 
     clearInspection: () => set({ inspectionResult: null }),

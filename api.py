@@ -12,11 +12,13 @@ import base64
 import io
 import json
 import logging
+import os
 import threading
 import time
+from collections import OrderedDict
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Set
 from uuid import uuid4
 
 import cv2
@@ -55,6 +57,17 @@ from vision_client import (
 
 logger = logging.getLogger(__name__)
 
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+    if origin.strip()
+]
+MAX_IMAGE_UPLOAD_BYTES = int(float(os.getenv("MAX_IMAGE_UPLOAD_MB", "10")) * 1024 * 1024)
+MAX_VIDEO_UPLOAD_BYTES = int(float(os.getenv("MAX_VIDEO_UPLOAD_MB", "100")) * 1024 * 1024)
+MAX_RETAINED_VIDEOS = max(1, int(os.getenv("MAX_RETAINED_VIDEOS", "5")))
+ALLOWED_IMAGE_EXTS: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+ALLOWED_VIDEO_EXTS: Set[str] = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
+
 
 class AppState:
     """Kontainer state aplikasi in-memory untuk sesi FastAPI."""
@@ -66,10 +79,11 @@ class AppState:
         self.service = ImageAnalysisService(strategy=YOLOv8VisionClient())
         self.vision_strategy: Literal["yolov8", "gemini", "mock"] = "yolov8"
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
-        self.uploaded_videos: Dict[str, Path] = {}
+        self.uploaded_videos: "OrderedDict[str, Path]" = OrderedDict()
         self.last_fps: float = 0.0
         self.inference_lock = threading.Lock()
         self.collection_lock = threading.Lock()
+        self.videos_lock = threading.Lock()
 
 
 state = AppState()
@@ -82,7 +96,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -146,6 +160,31 @@ def _safe_str(val: Any, default: str = "") -> str:
     if val is None or pd.isna(val):
         return default
     return str(val)
+
+
+def _validate_upload(
+    raw_bytes: bytes,
+    filename: Optional[str],
+    *,
+    max_bytes: int,
+    allowed_exts: Set[str],
+    allowed_mime_prefix: str,
+    content_type: Optional[str],
+    label: str,
+) -> str:
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail=f"Berkas {label} kosong.")
+    if len(raw_bytes) > max_bytes:
+        max_mb = max(1, round(max_bytes / (1024 * 1024)))
+        raise HTTPException(
+            status_code=413,
+            detail=f"Ukuran berkas {label} melebihi batas maksimal ({max_mb} MB).",
+        )
+    ext = Path(filename or "").suffix.lower()
+    mime = (content_type or "").lower()
+    if ext and ext not in allowed_exts and not mime.startswith(allowed_mime_prefix):
+        raise HTTPException(status_code=400, detail=f"Format berkas {label} tidak didukung.")
+    return ext
 
 
 def _build_config_payload() -> Dict[str, Any]:
@@ -300,6 +339,10 @@ def reset_system() -> Dict[str, Any]:
         state.last_fps = 0.0
     with state.collection_lock:
         state.collection.clear()
+    with state.videos_lock:
+        for vid_path in state.uploaded_videos.values():
+            vid_path.unlink(missing_ok=True)
+        state.uploaded_videos.clear()
     return {
         "status": "reset",
         "config": _build_config_payload(),
@@ -353,8 +396,15 @@ def _run_static_inspection(raw_bytes: bytes, filename: str) -> Dict[str, Any]:
 @app.post("/api/inspect/image")
 async def inspect_image(file: UploadFile = File(...)) -> Dict[str, Any]:
     raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Berkas gambar kosong.")
+    _validate_upload(
+        raw_bytes,
+        file.filename,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+        allowed_exts=ALLOWED_IMAGE_EXTS,
+        allowed_mime_prefix="image/",
+        content_type=file.content_type,
+        label="gambar",
+    )
 
     try:
         return await asyncio.to_thread(
@@ -367,14 +417,26 @@ async def inspect_image(file: UploadFile = File(...)) -> Dict[str, Any]:
 @app.post("/api/stream/upload-video")
 async def upload_video(file: UploadFile = File(...)) -> Dict[str, Any]:
     raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Berkas video kosong.")
+    ext = _validate_upload(
+        raw_bytes,
+        file.filename,
+        max_bytes=MAX_VIDEO_UPLOAD_BYTES,
+        allowed_exts=ALLOWED_VIDEO_EXTS,
+        allowed_mime_prefix="video/",
+        content_type=file.content_type,
+        label="video",
+    ) or ".mp4"
 
-    ext = Path(file.filename or "video.mp4").suffix or ".mp4"
     video_id = uuid4().hex[:10]
     dest_path = EVIDENCE_DIR / f"upload_{video_id}{ext}"
-    dest_path.write_bytes(raw_bytes)
-    state.uploaded_videos[video_id] = dest_path
+    await asyncio.to_thread(dest_path.write_bytes, raw_bytes)
+
+    with state.videos_lock:
+        state.uploaded_videos[video_id] = dest_path
+        while len(state.uploaded_videos) > MAX_RETAINED_VIDEOS:
+            _, old_path = state.uploaded_videos.popitem(last=False)
+            old_path.unlink(missing_ok=True)
+
     return {"video_id": video_id, "filename": file.filename or dest_path.name}
 
 
@@ -407,9 +469,10 @@ async def stream_video(
         if not target_path.exists():
             raise HTTPException(status_code=404, detail="Sampel video demo tidak ditemukan.")
     else:
-        if not video_id or video_id not in state.uploaded_videos:
+        with state.videos_lock:
+            target_path = state.uploaded_videos.get(video_id) if video_id else None
+        if target_path is None:
             raise HTTPException(status_code=404, detail="Video unggahan tidak ditemukan.")
-        target_path = state.uploaded_videos[video_id]
         if not target_path.exists():
             raise HTTPException(status_code=404, detail="Berkas video unggahan sudah tidak ada.")
 
@@ -489,8 +552,15 @@ async def process_webcam_frame(
     line_ratio: Optional[float] = Form(None),
 ) -> Dict[str, Any]:
     raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Frame gambar kosong.")
+    _validate_upload(
+        raw_bytes,
+        file.filename,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+        allowed_exts=ALLOWED_IMAGE_EXTS,
+        allowed_mime_prefix="image/",
+        content_type=file.content_type,
+        label="frame",
+    )
 
     active_line_ratio = float(line_ratio if line_ratio is not None else state.line_ratio)
     try:
@@ -602,8 +672,15 @@ async def verify_document(
         if file is None:
             raise HTTPException(status_code=400, detail="Berkas dokumen wajib diunggah.")
         raw_bytes = await file.read()
-        if not raw_bytes:
-            raise HTTPException(status_code=400, detail="Berkas dokumen kosong.")
+        _validate_upload(
+            raw_bytes,
+            file.filename,
+            max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+            allowed_exts=ALLOWED_IMAGE_EXTS,
+            allowed_mime_prefix="image/",
+            content_type=file.content_type,
+            label="dokumen",
+        )
         try:
             doc_input = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
         except Exception as exc:

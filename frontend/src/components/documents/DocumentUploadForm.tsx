@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { FileSearch, Loader2, UploadCloud } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import {
@@ -27,7 +27,7 @@ export function DocumentUploadForm() {
 
   const {
     register,
-    watch,
+    control,
     setValue,
     handleSubmit,
     formState: { errors },
@@ -39,11 +39,10 @@ export function DocumentUploadForm() {
     },
   });
 
-  const activeSource = watch('source');
+  const activeSource = useWatch({ control, name: 'source' });
 
   useEffect(() => {
     setDocSource(activeSource);
-    setFileError(null);
   }, [activeSource, setDocSource]);
 
   useEffect(() => {
@@ -86,7 +85,10 @@ export function DocumentUploadForm() {
             <button
               key={opt.id}
               type="button"
-              onClick={() => setValue('source', opt.id, { shouldValidate: true })}
+              onClick={() => {
+                setValue('source', opt.id, { shouldValidate: true });
+                setFileError(null);
+              }}
               className={cn(
                 'rounded-lg border px-3 py-2 text-xs font-semibold transition',
                 activeSource === opt.id

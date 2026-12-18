@@ -49,8 +49,15 @@ export function App() {
           <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
             {configError && (
               <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                Peringatan koneksi backend: {configError}. Pastikan server FastAPI berjalan di port
-                8000 (`uv run uvicorn api:app --reload --port 8000`).
+                Peringatan koneksi backend: {configError}. Jalankan server FastAPI via{' '}
+                <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px] dark:bg-amber-900/50">
+                  .\start-dev.ps1
+                </code>{' '}
+                atau{' '}
+                <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px] dark:bg-amber-900/50">
+                  .venv\Scripts\python.exe -m uvicorn api:app --reload --port 8000
+                </code>
+                .
               </div>
             )}
 
