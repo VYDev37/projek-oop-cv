@@ -3,6 +3,7 @@ import {
   AlertOctagon,
   BarChart3,
   FileCheck2,
+  FlaskConical,
   Menu,
   Moon,
   Sun,
@@ -13,7 +14,12 @@ import { TRANSITION_TAB_INDICATOR } from '../../lib/motion';
 import { useConfigStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
-export type AppTabId = 'monitoring' | 'violations' | 'documents' | 'statistics';
+export type AppTabId =
+  | 'monitoring'
+  | 'violations'
+  | 'documents'
+  | 'statistics'
+  | 'ai_lab';
 
 interface HeaderProps {
   activeTab: AppTabId;
@@ -25,6 +31,7 @@ const TABS: Array<{ id: AppTabId; label: string; icon: typeof Video }> = [
   { id: 'violations', label: 'Log Pelanggaran & Bukti', icon: AlertOctagon },
   { id: 'documents', label: 'Validasi Dokumen (SIM/STNK)', icon: FileCheck2 },
   { id: 'statistics', label: 'Statistik & Galeri Koleksi', icon: BarChart3 },
+  { id: 'ai_lab', label: 'AI Lab (Batch & Komparasi)', icon: FlaskConical },
 ];
 
 export function Header({ activeTab, onTabChange }: HeaderProps) {

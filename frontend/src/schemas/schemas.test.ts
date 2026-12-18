@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   AppConfigSchema,
+  BatchAnalyzeResponseSchema,
   CollectionResponseSchema,
+  CompareProvidersResponseSchema,
   DocumentVerifyFormSchema,
   StaticInspectionResponseSchema,
   ViolationRecordSchema,
@@ -112,5 +114,57 @@ describe('Zod Schemas Validation', () => {
       },
     });
     expect(cRes.success).toBe(true);
+  });
+
+  it('validates BatchAnalyzeResponseSchema, CompareProvidersResponseSchema, and gpt4 strategy', () => {
+    const cfg = AppConfigSchema.safeParse({
+      gemini_connected: false,
+      openai_connected: true,
+      gemini_model: 'gemini-3.1-flash-lite',
+      vision_strategy: 'gpt4',
+      active_strategy_class: 'GPT4VisionClient',
+      conf_threshold: 0.25,
+      line_ratio: 0.65,
+      collection_count: 0,
+      safe_rate_percentage: 100,
+    });
+    expect(cfg.success).toBe(true);
+
+    const batch = BatchAnalyzeResponseSchema.safeParse({
+      processed_count: 1,
+      requested_count: 1,
+      strategy_class: 'MockVisionClient',
+      items: [],
+      moderation_report: {
+        total_photos: 1,
+        safe_count: 1,
+        unsafe_count: 0,
+        safe_rate_percentage: 100,
+        status: 'BERSIH',
+      },
+    });
+    expect(batch.success).toBe(true);
+
+    const comp = CompareProvidersResponseSchema.safeParse({
+      provider_a: {
+        name: 'GPT4VisionClient',
+        caption: 'Mobil sedan',
+        tags: ['mobil', 'jalanan'],
+        kategori: 'Kendaraan',
+        is_safe: true,
+        processing_time_ms: 102,
+      },
+      provider_b: {
+        name: 'MockVisionClient',
+        caption: 'Kendaraan bermotor',
+        tags: ['mobil', 'otomotif'],
+        kategori: 'Kendaraan',
+        is_safe: true,
+        processing_time_ms: 5,
+      },
+      shared_tags: ['mobil'],
+      tag_agreement_rate: 33.3,
+    });
+    expect(comp.success).toBe(true);
   });
 });

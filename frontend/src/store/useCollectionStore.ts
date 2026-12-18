@@ -7,6 +7,7 @@ import {
   type ModerationReport,
   type PhotoAnalysisResult,
   type PopularTag,
+  type SafetyFilter,
   type SystemStats,
 } from '../schemas';
 
@@ -17,15 +18,21 @@ export interface CollectionState {
   moderationReport: ModerationReport | null;
   searchTag: string;
   selectedCategory: string;
+  safetyFilter: SafetyFilter;
   isLoading: boolean;
   error: string | null;
 }
 
 export interface CollectionActions {
   fetchStats: () => Promise<void>;
-  fetchCollection: (tag?: string, kategori?: string) => Promise<void>;
+  fetchCollection: (
+    tag?: string,
+    kategori?: string,
+    safety?: SafetyFilter
+  ) => Promise<void>;
   setSearchTag: (tag: string) => void;
   setSelectedCategory: (kategori: string) => void;
+  setSafetyFilter: (safety: SafetyFilter) => void;
   exportCollectionCsv: () => Promise<void>;
 }
 
@@ -39,6 +46,7 @@ export const useCollectionStore = create<CollectionStore>()(
     moderationReport: null,
     searchTag: '',
     selectedCategory: 'Semua Kategori',
+    safetyFilter: 'all',
     isLoading: false,
     error: null,
 
@@ -53,14 +61,16 @@ export const useCollectionStore = create<CollectionStore>()(
       }
     },
 
-    fetchCollection: async (tagArg, kategoriArg) => {
+    fetchCollection: async (tagArg, kategoriArg, safetyArg) => {
       const tag = tagArg ?? get().searchTag;
       const kategori = kategoriArg ?? get().selectedCategory;
+      const safety = safetyArg ?? get().safetyFilter;
       set({ isLoading: true, error: null });
       try {
         const params = new URLSearchParams();
         if (tag.trim()) params.set('tag', tag.trim());
         if (kategori && kategori !== 'Semua Kategori') params.set('kategori', kategori);
+        if (safety && safety !== 'all') params.set('safety', safety);
         const qs = params.toString();
         const url = qs ? `/api/collection?${qs}` : '/api/collection';
         const res = await fetchJson(url, CollectionResponseSchema);
@@ -80,6 +90,7 @@ export const useCollectionStore = create<CollectionStore>()(
 
     setSearchTag: (searchTag) => set({ searchTag }),
     setSelectedCategory: (selectedCategory) => set({ selectedCategory }),
+    setSafetyFilter: (safetyFilter) => set({ safetyFilter }),
 
     exportCollectionCsv: async () => {
       set({ error: null });

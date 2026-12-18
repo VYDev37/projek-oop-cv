@@ -207,3 +207,57 @@ def test_database_parameterized_limit(tmp_path):
 
     df = db.get_violations_dataframe(limit=1)
     assert len(df) == 1
+
+
+def test_config_gpt4_strategy_and_openai_key():
+    upd = client.put(
+        "/api/config",
+        json={"vision_strategy": "gpt4", "openai_api_key": ""},
+    )
+    assert upd.status_code == 200
+    body = upd.json()
+    assert body["vision_strategy"] == "gpt4"
+    assert body["active_strategy_class"] == "GPT4VisionClient"
+    assert body["openai_connected"] is False
+
+
+def test_batch_analysis_upload_and_safety_filter():
+    client.post("/api/reset")
+    client.put("/api/config", json={"vision_strategy": "mock"})
+
+    resp = client.post(
+        "/api/inspect/batch",
+        data={"use_samples": "false"},
+        files=[
+            ("files", ("safe_pantai.jpg", _make_jpeg_bytes((100, 180, 220)), "image/jpeg")),
+            ("files", ("unsafe_hazard.jpg", _make_jpeg_bytes((220, 40, 40)), "image/jpeg")),
+        ],
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["processed_count"] == 2
+    assert data["requested_count"] == 2
+    assert data["moderation_report"]["safe_count"] >= 1
+    assert data["moderation_report"]["unsafe_count"] >= 1
+
+    safe_res = client.get("/api/collection?safety=safe")
+    assert safe_res.status_code == 200
+    assert all(item["is_safe"] is True for item in safe_res.json()["items"])
+
+    unsafe_res = client.get("/api/collection?safety=unsafe")
+    assert unsafe_res.status_code == 200
+    assert all(item["is_safe"] is False for item in unsafe_res.json()["items"])
+
+
+def test_compare_providers_endpoint():
+    resp = client.post(
+        "/api/inspect/compare",
+        data={"provider_a": "gpt4", "provider_b": "mock"},
+        files={"file": ("mobil_compare.jpg", _make_jpeg_bytes(), "image/jpeg")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert "provider_a" in body
+    assert "provider_b" in body
+    assert "shared_tags" in body
+    assert "tag_agreement_rate" in body

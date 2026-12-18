@@ -33,6 +33,9 @@ export const PopularTagSchema = z.object({
 });
 export type PopularTag = z.infer<typeof PopularTagSchema>;
 
+export const SafetyFilterSchema = z.enum(['all', 'safe', 'unsafe']);
+export type SafetyFilter = z.infer<typeof SafetyFilterSchema>;
+
 export const CollectionResponseSchema = z.object({
   items: z.array(PhotoAnalysisResultSchema),
   total: z.number().int().nonnegative(),

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const VisionStrategySchema = z.enum(['yolov8', 'gemini', 'mock']);
+export const VisionStrategySchema = z.enum(['yolov8', 'gemini', 'gpt4', 'mock']);
 export type VisionStrategy = z.infer<typeof VisionStrategySchema>;
 
 export const GeminiModelSchema = z.enum([
@@ -12,6 +12,7 @@ export type GeminiModel = z.infer<typeof GeminiModelSchema>;
 
 export const AppConfigSchema = z.object({
   gemini_connected: z.boolean(),
+  openai_connected: z.boolean().default(false),
   gemini_model: z.string(),
   vision_strategy: VisionStrategySchema,
   active_strategy_class: z.string(),
@@ -24,6 +25,7 @@ export type AppConfig = z.infer<typeof AppConfigSchema>;
 
 export const ConfigUpdateSchema = z.object({
   gemini_api_key: z.string().optional(),
+  openai_api_key: z.string().optional(),
   gemini_model: GeminiModelSchema.optional(),
   vision_strategy: VisionStrategySchema.optional(),
   conf_threshold: z.number().min(0.1).max(0.9).optional(),

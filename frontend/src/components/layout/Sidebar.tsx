@@ -24,6 +24,7 @@ import { StatusBadge } from '../common/StatusBadge';
 export function Sidebar() {
   const sidebarOpen = useConfigStore((s) => s.sidebarOpen);
   const geminiConnected = useConfigStore((s) => s.gemini_connected);
+  const openaiConnected = useConfigStore((s) => s.openai_connected);
   const geminiModel = useConfigStore((s) => s.gemini_model);
   const visionStrategy = useConfigStore((s) => s.vision_strategy);
   const activeStrategyClass = useConfigStore((s) => s.active_strategy_class);
@@ -40,6 +41,8 @@ export function Sidebar() {
 
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [openAiKeyInput, setOpenAiKeyInput] = useState('');
+  const [showOpenAiKey, setShowOpenAiKey] = useState(false);
   const [draftConf, setDraftConf] = useState<number | null>(null);
   const [draftLinePct, setDraftLinePct] = useState<number | null>(null);
 
@@ -67,6 +70,11 @@ export function Sidebar() {
   const handleSaveApiKey = async () => {
     await updateConfig({ gemini_api_key: apiKeyInput });
     setApiKeyInput('');
+  };
+
+  const handleSaveOpenAiKey = async () => {
+    await updateConfig({ openai_api_key: openAiKeyInput });
+    setOpenAiKeyInput('');
   };
 
   const handleResetAll = async () => {
@@ -193,6 +201,48 @@ export function Sidebar() {
           </div>
         </section>
 
+        {/* OpenAI GPT-4o API (Opsional) */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <KeyRound className="h-3.5 w-3.5" />
+              OpenAI GPT-4o (Opsional)
+            </span>
+            <StatusBadge
+              label={openaiConnected ? 'Terhubung' : 'Mode Simulasi'}
+              variant={openaiConnected ? 'success' : 'warning'}
+            />
+          </div>
+
+          <div className="flex gap-1.5">
+            <div className="relative flex-1">
+              <input
+                type={showOpenAiKey ? 'text' : 'password'}
+                value={openAiKeyInput}
+                onChange={(e) => setOpenAiKeyInput(e.target.value)}
+                placeholder={openaiConnected ? '•••••••• (tersimpan)' : 'sk-... (opsional)'}
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+              <button
+                type="button"
+                onClick={() => setShowOpenAiKey((v) => !v)}
+                className="absolute inset-y-0 right-2 flex items-center text-slate-400 hover:text-slate-600"
+                aria-label="Toggle OpenAI Key visibility"
+              >
+                {showOpenAiKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => void handleSaveOpenAiKey()}
+              className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-700 dark:hover:bg-slate-600"
+            >
+              Simpan
+            </button>
+          </div>
+        </section>
+
         <hr className="border-slate-200 dark:border-slate-800" />
 
         {/* Strategy Pattern Selector */}
@@ -213,6 +263,7 @@ export function Sidebar() {
           >
             <option value="yolov8">YOLOv8 + EasyOCR (Local CV)</option>
             <option value="gemini">Google Gemini Vision (Cloud)</option>
+            <option value="gpt4">OpenAI GPT-4o Vision (Cloud / Simulasi)</option>
             <option value="mock">Mock Vision Engine (Offline)</option>
           </select>
           <div className="flex items-center justify-between rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">

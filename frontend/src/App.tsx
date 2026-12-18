@@ -24,6 +24,11 @@ const StatisticsTab = lazy(() =>
     default: m.StatisticsTab,
   }))
 );
+const AiLabTab = lazy(() =>
+  import('./components/ailab/AiLabTab').then((m) => ({
+    default: m.AiLabTab,
+  }))
+);
 
 export function App() {
   useTheme();
@@ -75,6 +80,7 @@ export function App() {
                     {activeTab === 'violations' && <ViolationsTab />}
                     {activeTab === 'documents' && <DocumentsTab />}
                     {activeTab === 'statistics' && <StatisticsTab />}
+                    {activeTab === 'ai_lab' && <AiLabTab />}
                   </Suspense>
                 </motion.div>
               </AnimatePresence>

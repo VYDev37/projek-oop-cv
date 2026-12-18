@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Download, Search, Tag } from 'lucide-react';
+import { Download, Search, ShieldCheck, Tag } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
+import { cn } from '../../lib/cn';
 import { galleryCardVariants, TRANSITION_FAST } from '../../lib/motion';
+import type { SafetyFilter } from '../../schemas';
 import { useCollectionStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -15,22 +17,31 @@ const CATEGORY_OPTIONS = [
   'Umum',
 ];
 
+const SAFETY_FILTERS: Array<{ id: SafetyFilter; label: string }> = [
+  { id: 'all', label: 'Semua' },
+  { id: 'safe', label: 'Safe Only' },
+  { id: 'unsafe', label: 'Unsafe Only' },
+];
+
 export function CollectionGallery() {
   const photos = useCollectionStore((s) => s.photos);
   const popularTags = useCollectionStore((s) => s.popularTags);
+  const moderationReport = useCollectionStore((s) => s.moderationReport);
   const searchTag = useCollectionStore((s) => s.searchTag);
   const selectedCategory = useCollectionStore((s) => s.selectedCategory);
+  const safetyFilter = useCollectionStore((s) => s.safetyFilter);
   const isLoading = useCollectionStore((s) => s.isLoading);
   const setSearchTag = useCollectionStore((s) => s.setSearchTag);
   const setSelectedCategory = useCollectionStore((s) => s.setSelectedCategory);
+  const setSafetyFilter = useCollectionStore((s) => s.setSafetyFilter);
   const fetchCollection = useCollectionStore((s) => s.fetchCollection);
   const exportCollectionCsv = useCollectionStore((s) => s.exportCollectionCsv);
 
   const debouncedTag = useDebounce(searchTag, 300);
 
   useEffect(() => {
-    void fetchCollection(debouncedTag, selectedCategory);
-  }, [debouncedTag, selectedCategory, fetchCollection]);
+    void fetchCollection(debouncedTag, selectedCategory, safetyFilter);
+  }, [debouncedTag, selectedCategory, safetyFilter, fetchCollection]);
 
   return (
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -55,9 +66,36 @@ export function CollectionGallery() {
         </button>
       </div>
 
+      {/* Moderation Report Summary */}
+      {moderationReport && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+              <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              Laporan Moderasi:
+            </span>
+            <span className="text-slate-600 dark:text-slate-300">
+              Total: <strong>{moderationReport.total_photos}</strong>
+            </span>
+            <StatusBadge label={`Safe: ${moderationReport.safe_count}`} variant="success" />
+            <StatusBadge
+              label={`Unsafe: ${moderationReport.unsafe_count}`}
+              variant={moderationReport.unsafe_count > 0 ? 'danger' : 'neutral'}
+            />
+            <span className="text-slate-600 dark:text-slate-300">
+              Kepatuhan: <strong>{moderationReport.safe_rate_percentage}%</strong>
+            </span>
+          </div>
+          <StatusBadge
+            label={moderationReport.status}
+            variant={moderationReport.unsafe_count === 0 ? 'success' : 'warning'}
+          />
+        </div>
+      )}
+
       {/* Filters */}
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="relative">
+      <div className="grid gap-3 md:grid-cols-12">
+        <div className="relative md:col-span-5">
           <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
           <input
             type="text"
@@ -71,7 +109,7 @@ export function CollectionGallery() {
         <select
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none md:col-span-4 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
         >
           {CATEGORY_OPTIONS.map((cat) => (
             <option key={cat} value={cat}>
@@ -79,6 +117,24 @@ export function CollectionGallery() {
             </option>
           ))}
         </select>
+
+        <div className="flex items-center gap-1.5 md:col-span-3">
+          {SAFETY_FILTERS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setSafetyFilter(opt.id)}
+              className={cn(
+                'flex-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors',
+                safetyFilter === opt.id
+                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Popular Tags */}

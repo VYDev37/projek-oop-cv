@@ -36,7 +36,9 @@ from config import (
     COUNTING_LINE_Y_RATIO,
     EVIDENCE_DIR,
     EXPORTS_DIR,
+    OPENAI_API_KEY,
     SAMPLES_DIR,
+    UPLOADS_DIR,
 )
 from database import db_manager
 from gemini_client import gemini_client
@@ -48,10 +50,13 @@ from photo_collection import (
 from pipeline import ViolationAlert, pipeline
 from vision_client import (
     GeminiVisionClient,
+    GPT4VisionClient,
     ImageAnalysisService,
     MockVisionClient,
     PhotoAnalysisResult,
+    VisionAPIException,
     VisionClient,
+    VisionClientFactory,
     YOLOv8VisionClient,
 )
 
@@ -65,6 +70,7 @@ CORS_ORIGINS = [
 MAX_IMAGE_UPLOAD_BYTES = int(float(os.getenv("MAX_IMAGE_UPLOAD_MB", "10")) * 1024 * 1024)
 MAX_VIDEO_UPLOAD_BYTES = int(float(os.getenv("MAX_VIDEO_UPLOAD_MB", "100")) * 1024 * 1024)
 MAX_RETAINED_VIDEOS = max(1, int(os.getenv("MAX_RETAINED_VIDEOS", "5")))
+MAX_BATCH_FILES = 20
 ALLOWED_IMAGE_EXTS: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 ALLOWED_VIDEO_EXTS: Set[str] = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 
@@ -77,7 +83,8 @@ class AppState:
         self.moderator = ContentModerator()
         self.exporter = CollectionCSVExporter()
         self.service = ImageAnalysisService(strategy=YOLOv8VisionClient())
-        self.vision_strategy: Literal["yolov8", "gemini", "mock"] = "yolov8"
+        self.vision_strategy: Literal["yolov8", "gemini", "gpt4", "mock"] = "yolov8"
+        self.openai_api_key: str = OPENAI_API_KEY
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
         self.uploaded_videos: "OrderedDict[str, Path]" = OrderedDict()
         self.last_fps: float = 0.0
@@ -107,10 +114,12 @@ EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 ANNOTATED_DIR.mkdir(parents=True, exist_ok=True)
 SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 app.mount("/media/evidence", StaticFiles(directory=str(EVIDENCE_DIR)), name="media-evidence")
 app.mount("/media/annotated", StaticFiles(directory=str(ANNOTATED_DIR)), name="media-annotated")
 app.mount("/media/samples", StaticFiles(directory=str(SAMPLES_DIR)), name="media-samples")
+app.mount("/media/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="media-uploads")
 
 
 def _to_media_url(path_str: Optional[str]) -> Optional[str]:
@@ -126,6 +135,7 @@ def _to_media_url(path_str: Optional[str]) -> Optional[str]:
             (EVIDENCE_DIR.resolve(), "/media/evidence"),
             (ANNOTATED_DIR.resolve(), "/media/annotated"),
             (SAMPLES_DIR.resolve(), "/media/samples"),
+            (UPLOADS_DIR.resolve(), "/media/uploads"),
         ]
         for base_dir, prefix in mounts:
             try:
@@ -187,6 +197,24 @@ def _validate_upload(
     return ext
 
 
+def _create_vision_client(
+    strategy_key: Literal["yolov8", "gemini", "gpt4", "mock"]
+) -> VisionClient:
+    if strategy_key == "yolov8":
+        return VisionClientFactory.create(
+            "yolo", conf_threshold=pipeline.detector.conf_threshold
+        )
+    if strategy_key == "gemini":
+        return VisionClientFactory.create(
+            "gemini",
+            api_key=gemini_client.api_key,
+            model_name=gemini_client.model_name,
+        )
+    if strategy_key == "gpt4":
+        return VisionClientFactory.create("gpt4", api_key=state.openai_api_key)
+    return VisionClientFactory.create("mock")
+
+
 def _build_config_payload() -> Dict[str, Any]:
     """Menyusun payload konfigurasi sistem saat ini."""
     with state.collection_lock:
@@ -194,6 +222,7 @@ def _build_config_payload() -> Dict[str, Any]:
         collection_count = len(state.collection)
     return {
         "gemini_connected": bool(gemini_client.api_key),
+        "openai_connected": bool(state.openai_api_key),
         "gemini_model": gemini_client.model_name,
         "vision_strategy": state.vision_strategy,
         "active_strategy_class": state.service.strategy.__class__.__name__,
@@ -261,8 +290,9 @@ def _serialize_inspection(item: Dict[str, Any]) -> Dict[str, Any]:
 
 class ConfigUpdateRequest(BaseModel):
     gemini_api_key: Optional[str] = None
+    openai_api_key: Optional[str] = None
     gemini_model: Optional[Literal["gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]] = None
-    vision_strategy: Optional[Literal["yolov8", "gemini", "mock"]] = None
+    vision_strategy: Optional[Literal["yolov8", "gemini", "gpt4", "mock"]] = None
     conf_threshold: Optional[float] = Field(default=None, ge=0.1, le=0.9)
     line_ratio: Optional[float] = Field(default=None, ge=0.3, le=0.9)
 
@@ -290,6 +320,9 @@ def update_config(payload: ConfigUpdateRequest) -> Dict[str, Any]:
             else:
                 gemini_client.client = None
 
+        if payload.openai_api_key is not None:
+            state.openai_api_key = payload.openai_api_key.strip()
+
         if payload.gemini_model is not None:
             gemini_client.model_name = payload.gemini_model
 
@@ -303,16 +336,7 @@ def update_config(payload: ConfigUpdateRequest) -> Dict[str, Any]:
 
         if payload.vision_strategy is not None:
             state.vision_strategy = payload.vision_strategy
-            new_strategy: VisionClient
-            if payload.vision_strategy == "yolov8":
-                new_strategy = YOLOv8VisionClient(conf_threshold=pipeline.detector.conf_threshold)
-            elif payload.vision_strategy == "gemini":
-                new_strategy = GeminiVisionClient(
-                    api_key=gemini_client.api_key,
-                    model_name=gemini_client.model_name,
-                )
-            else:
-                new_strategy = MockVisionClient()
+            new_strategy = _create_vision_client(payload.vision_strategy)
 
             try:
                 state.service.set_strategy(new_strategy)
@@ -321,12 +345,9 @@ def update_config(payload: ConfigUpdateRequest) -> Dict[str, Any]:
         elif state.vision_strategy == "gemini" and (
             payload.gemini_api_key is not None or payload.gemini_model is not None
         ):
-            state.service.set_strategy(
-                GeminiVisionClient(
-                    api_key=gemini_client.api_key,
-                    model_name=gemini_client.model_name,
-                )
-            )
+            state.service.set_strategy(_create_vision_client("gemini"))
+        elif state.vision_strategy == "gpt4" and payload.openai_api_key is not None:
+            state.service.set_strategy(_create_vision_client("gpt4"))
 
     return _build_config_payload()
 
@@ -412,6 +433,119 @@ async def inspect_image(file: UploadFile = File(...)) -> Dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _run_batch_analysis(raw_inputs: List[Any]) -> Dict[str, Any]:
+    temp_collection = PhotoCollection()
+    with state.inference_lock:
+        results = temp_collection.batch_analyze(raw_inputs, client=state.service.strategy)
+        strategy_class = state.service.strategy.__class__.__name__
+
+    with state.collection_lock:
+        for res in results:
+            state.collection.tambah(res)
+        mod_report = state.moderator.generate_moderation_report(state.collection)
+
+    return {
+        "processed_count": len(results),
+        "requested_count": len(raw_inputs),
+        "strategy_class": strategy_class,
+        "items": [_serialize_photo_result(r) for r in results],
+        "moderation_report": mod_report,
+    }
+
+
+@app.post("/api/inspect/batch")
+async def inspect_batch(
+    use_samples: bool = Form(False),
+    files: Optional[List[UploadFile]] = File(default=None),
+) -> Dict[str, Any]:
+    raw_inputs: List[Any] = []
+    if use_samples:
+        sample_paths = sorted(
+            list(SAMPLES_DIR.glob("*.jpg"))
+            + list(SAMPLES_DIR.glob("*.jpeg"))
+            + list(SAMPLES_DIR.glob("*.png"))
+        )[:MAX_BATCH_FILES]
+        if not sample_paths:
+            raise HTTPException(status_code=404, detail="Tidak ada berkas sampel gambar di data/samples.")
+        raw_inputs = sample_paths
+    else:
+        if not files:
+            raise HTTPException(status_code=400, detail="Minimal 1 berkas gambar harus diunggah.")
+        if len(files) > MAX_BATCH_FILES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Maksimal {MAX_BATCH_FILES} gambar per batch.",
+            )
+        UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+        for upload in files:
+            raw_bytes = await upload.read()
+            ext = _validate_upload(
+                raw_bytes,
+                upload.filename,
+                max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+                allowed_exts=ALLOWED_IMAGE_EXTS,
+                allowed_mime_prefix="image/",
+                content_type=upload.content_type,
+                label=upload.filename or "gambar",
+            ) or ".jpg"
+            safe_stem = Path(upload.filename or "upload").stem[:40]
+            dest_path = UPLOADS_DIR / f"batch_{uuid4().hex[:6]}_{safe_stem}{ext}"
+            await asyncio.to_thread(dest_path.write_bytes, raw_bytes)
+            raw_inputs.append(dest_path)
+
+    return await asyncio.to_thread(_run_batch_analysis, raw_inputs)
+
+
+def _run_compare_providers(
+    raw_bytes: bytes,
+    filename: str,
+    provider_a: Literal["yolov8", "gemini", "gpt4", "mock"],
+    provider_b: Literal["yolov8", "gemini", "gpt4", "mock"],
+) -> Dict[str, Any]:
+    try:
+        pil_img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+    except Exception as exc:
+        raise ValueError(f"Gagal membaca gambar: {exc}") from exc
+
+    with state.inference_lock:
+        client_a = _create_vision_client(provider_a)
+        client_b = _create_vision_client(provider_b)
+        return state.service.compare_providers(
+            pil_img, client_a, client_b, image_name=filename
+        )
+
+
+@app.post("/api/inspect/compare")
+async def inspect_compare(
+    file: UploadFile = File(...),
+    provider_a: Literal["yolov8", "gemini", "gpt4", "mock"] = Form("gpt4"),
+    provider_b: Literal["yolov8", "gemini", "gpt4", "mock"] = Form("mock"),
+) -> Dict[str, Any]:
+    raw_bytes = await file.read()
+    _validate_upload(
+        raw_bytes,
+        file.filename,
+        max_bytes=MAX_IMAGE_UPLOAD_BYTES,
+        allowed_exts=ALLOWED_IMAGE_EXTS,
+        allowed_mime_prefix="image/",
+        content_type=file.content_type,
+        label="gambar",
+    )
+
+    try:
+        return await asyncio.to_thread(
+            _run_compare_providers,
+            raw_bytes,
+            file.filename or "compare.jpg",
+            provider_a,
+            provider_b,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except VisionAPIException as exc:
+        raise HTTPException(status_code=exc.status_code or 400, detail=str(exc)) from exc
 
 
 @app.post("/api/stream/upload-video")
@@ -720,6 +854,7 @@ def get_stats() -> Dict[str, Any]:
 def get_collection(
     tag: Optional[str] = Query(None),
     kategori: Optional[str] = Query(None),
+    safety: Literal["all", "safe", "unsafe"] = Query("all"),
 ) -> Dict[str, Any]:
     with state.collection_lock:
         if tag and tag.strip():
@@ -728,6 +863,11 @@ def get_collection(
             photos = state.collection.filter_kategori(kategori)
         else:
             photos = [photo for photo in state.collection]
+
+        if safety == "safe":
+            photos = state.moderator.filter_safe_photos(photos)
+        elif safety == "unsafe":
+            photos = state.moderator.filter_unsafe_photos(photos)
 
         popular = [{"tag": t, "count": c} for t, c in state.collection.get_popular_tags(top_n=8)]
         mod_report = state.moderator.generate_moderation_report(state.collection)

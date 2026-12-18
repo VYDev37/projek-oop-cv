@@ -53,7 +53,7 @@ describe('Motion UI Components', () => {
     );
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(5);
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
 
     fireEvent.click(tabs[1]!);
