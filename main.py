@@ -306,10 +306,11 @@ def display_interactive_menu() -> None:
         print("7. Tampilkan Laporan Moderasi & Kepatuhan (ContentModerator)")
         print("8. Ekspor Seluruh Koleksi ke CSV (CollectionCSVExporter)")
         print("9. Ganti Engine Vision AI (Strategy Pattern)")
+        print("10. Komparasi Hasil 2 Provider (Strategy Comparison)")
         print("0. Keluar")
         print("=" * 65)
 
-        choice = input("Pilih menu [0-9]: ").strip()
+        choice = input("Pilih menu [0-10]: ").strip()
 
         if choice == "1":
             vid_choice = input("Pilih sumber video [1 = Demo Sampel, 2 = Webcam, 3 = Path Berkas]: ").strip()
@@ -382,10 +383,35 @@ def display_interactive_menu() -> None:
             print("1. YOLOv8 + EasyOCR (Local Computer Vision)")
             print("2. Google Gemini Vision (Cloud Multimodal AI)")
             print("3. Mock Vision Engine (Offline Simulation)")
-            e_choice = input("Pilihan [1-3]: ").strip()
-            provider_name = {"2": "gemini", "3": "mock"}.get(e_choice, "yolo")
+            print("4. OpenAI GPT-4o Vision (Cloud / Simulasi)")
+            e_choice = input("Pilihan [1-4]: ").strip()
+            provider_name = {"2": "gemini", "3": "mock", "4": "gpt4"}.get(e_choice, "yolo")
             app_service.set_strategy(VisionClientFactory.create(provider_name))
             print(f"✅ Strategi aktif saat ini: {app_service.strategy.__class__.__name__}")
+
+        elif choice == "10":
+            samples = list(SAMPLES_DIR.glob("*.jpg"))
+            if samples:
+                print("\nPilihan Sampel untuk Komparasi:")
+                for i, s in enumerate(samples, 1):
+                    print(f"  [{i}] {s.name}")
+                p_in = input("Pilih nomor sampel atau ketik path gambar: ").strip()
+                target_p = Path(samples[int(p_in) - 1]) if (p_in.isdigit() and 1 <= int(p_in) <= len(samples)) else Path(p_in)
+            else:
+                target_p = Path(input("Ketik path berkas gambar: ").strip())
+            if not target_p.exists():
+                print(f"❌ Berkas tidak ditemukan: {target_p}")
+            else:
+                pa = input("Provider A [yolo/gemini/gpt4/mock] (default: gpt4): ").strip() or "gpt4"
+                pb = input("Provider B [yolo/gemini/gpt4/mock] (default: mock): ").strip() or "mock"
+                comp = app_service.compare_providers(
+                    target_p,
+                    VisionClientFactory.create(pa),
+                    VisionClientFactory.create(pb),
+                )
+                print(f"\nProvider A ({comp['provider_a']['name']}): {comp['provider_a']['caption']}")
+                print(f"Provider B ({comp['provider_b']['name']}): {comp['provider_b']['caption']}")
+                print(f"Shared Tags: {', '.join(comp['shared_tags']) or '-'} | Agreement: {comp['tag_agreement_rate']}%")
 
         elif choice == "0":
             print("\nTerima kasih telah menggunakan Sistem Cerdas Pemantauan Lalu Lintas AI!")

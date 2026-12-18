@@ -1,0 +1,19 @@
+{
+  "settings_version": "0.0.8",
+  "datasets_dir": "D:\\datasets",
+  "weights_dir": "D:\\projek-oop-cv-1\\weights",
+  "runs_dir": "D:\\projek-oop-cv-1\\runs",
+  "uuid": "3e3658771dbcbe13d22bd7a10e368df40298247f4d097c916b4f2d773240a72a",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "mlflow": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": true
+}

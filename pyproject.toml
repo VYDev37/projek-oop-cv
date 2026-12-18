@@ -8,7 +8,6 @@ dependencies = [
     "google-genai>=2.0.0",
     "pydantic>=2.10.0",
     "pillow>=10.0.0",
-    "streamlit>=1.40.0",
     "pytest>=8.0.0",
     "requests>=2.31.0",
     "python-dotenv>=1.0.0",
@@ -21,8 +20,19 @@ dependencies = [
     "torchvision>=0.15.0",
     "ultralytics>=8.0.0",
     "easyocr>=1.7.0",
+    "fastapi>=0.162.5",
+    "uvicorn[standard]>=0.54.0",
+    "python-multipart>=0.0.32",
+    "httpx>=0.28.1",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["traffic_system_backup", ".venv", "data"]
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated::fastapi\\.testclient",
+    "ignore:'_UnionGenericAlias' is deprecated:DeprecationWarning:google\\.genai\\.types",
+    "ignore:torch\\.ao\\.quantization is deprecated:DeprecationWarning:(easyocr|torch\\.ao\\.quantization)",
+    "ignore:torch\\.quantize_per_tensor.*deprecated:UserWarning:torch\\.ao\\.nn\\.quantized",
+    "ignore:'pin_memory' argument is set as true but no accelerator is found:UserWarning:torch\\.utils\\.data",
+]

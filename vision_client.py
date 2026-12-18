@@ -1000,7 +1000,7 @@ class ImageAnalysisService:
 class VisionClientFactory:
     """
     Factory Pattern: membuat objek VisionClient berdasarkan nama provider.
-    Pemanggil (CLI, Streamlit) cukup memakai nama string tanpa tahu kelas konkritnya.
+    Pemanggil (CLI, FastAPI) cukup memakai nama string tanpa tahu kelas konkritnya.
     Provider baru dapat didaftarkan lewat register() tanpa mengubah kode pemanggil (OCP).
     """
 
