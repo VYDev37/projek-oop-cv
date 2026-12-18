@@ -248,6 +248,8 @@ def test_batch_analysis_upload_and_safety_filter():
     assert unsafe_res.status_code == 200
     assert all(item["is_safe"] is False for item in unsafe_res.json()["items"])
 
+    client.post("/api/reset")
+
 
 def test_compare_providers_endpoint():
     resp = client.post(

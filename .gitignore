@@ -19,3 +19,6 @@ data/evidence/
 data/uploads/
 data/exports/laporan_*
 data/exports/cli_export_*
+data/exports/koleksi_export_*
+frontend/node_modules/
+frontend/dist/

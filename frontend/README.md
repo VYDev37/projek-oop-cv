@@ -1,75 +1,42 @@
-# React + TypeScript + Vite
+# ETLE Command Center — Frontend (`React 19 + TypeScript + Tailwind CSS v4`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Antarmuka web modern untuk **Sistem Cerdas Pemantauan Lalu Lintas & Keselamatan Pengendara [I2]**, terhubung ke backend FastAPI (`../api.py`) melalui proxy Vite (`/api` & `/media`).
 
-Currently, two official plugins are available:
+## Teknologi Utama
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **React 19 + TypeScript** (`verbatimModuleSyntax` & `erasableSyntaxOnly` aktif di `tsconfig.app.json`)
+- **Vite 8** dengan lazy-loaded route/tab chunks & Rolldown vendor splitting (`vendor-recharts`, `vendor-motion`)
+- **Tailwind CSS v4** (`@tailwindcss/vite`, `@custom-variant dark`, `@theme` tokens)
+- **Motion (`motion/react`)** dengan `<MotionConfig reducedMotion="user">` dan shared tokens di `src/lib/motion.ts`
+- **Zustand** (`subscribeWithSelector`) + **Zod** runtime API & form validation (`react-hook-form` + `@hookform/resolvers/zod`)
+- **Recharts** untuk grafik statistik arus lalu lintas & pelanggaran
 
-## React Compiler
+## Struktur Direktori
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+src/
+├── components/
+│   ├── ailab/        # Tab 5: BatchAnalysisPanel, ProviderComparePanel, AiLabTab
+│   ├── common/       # ErrorBoundary, MetricCard, StatusBadge, TabLoadingFallback
+│   ├── documents/    # Tab 3: DocumentUploadForm, DocumentResultCard, DocumentsTab
+│   ├── layout/       # Header (5-tab navigation + theme toggle), Sidebar (AI & CV controls)
+│   ├── monitoring/   # Tab 1: SourceSelector, StaticInspectionView, VideoStreamView
+│   ├── statistics/   # Tab 4: TrafficCharts (Recharts), CollectionGallery (Moderasi & Filter)
+│   └── violations/   # Tab 2: ViolationsTable, ForensicDetailPanel
+├── hooks/            # useTheme, useDebounce, useWebcam, useLiveAlerts (SSE)
+├── lib/              # apiClient (Zod safeParse), cn, motion tokens
+├── schemas/          # Zod schemas + z.infer types
+└── store/            # Zustand stores (config, monitoring, violations, document, collection, aiLab)
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Perintah Pengembangan
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Pastikan backend FastAPI berjalan di `http://127.0.0.1:8000`, lalu jalankan dari folder `frontend/`:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+pnpm install       # Instal dependensi
+pnpm dev           # Jalankan Vite dev server (http://localhost:5173)
+pnpm run lint      # ESLint check
+pnpm run test:run  # Jalankan unit test Vitest
+pnpm run build     # Type-check (tsc -b) + production build (dist/)
 ```

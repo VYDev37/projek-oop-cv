@@ -31,16 +31,18 @@ Seluruh 20 butir rubrik penilaian tugas besar diimplementasikan pada modul inti 
   - Antarmuka baris perintah (CLI) interaktif dan otomatis.
   - Fungsi `display_photo_result(result, top_n_tags=5)`: Menampilkan caption naratif dan top tag teratas per foto sesuai spesifikasi rubrik.
 - **`tests/`**:
-  - Rangkaian pengujian otomatis **Unit Tests di Pytest** (32 test inti rubrik + test tambahan Factory/Database) yang menguji seluruh fungsionalitas dan skenario kasus negatif (*pytest.raises*).
+  - Rangkaian pengujian otomatis **Unit & Integration Tests di Pytest** (`66` test di `tests/`, termasuk `test_api.py` untuk FastAPI endpoints dan `test_factory_and_database.py` untuk Factory/Database) serta **16** unit test frontend di **Vitest**.
 
-### 🚀 2. Modul Ekstensi Sistem Lalu Lintas Cerdas (Studi Kasus Nyata / Nilai Tambah)
+### 🚀 2. Modul Ekstensi Sistem Lalu Lintas Cerdas & Web Stack
 Implementasi terintegrasi ke dalam studi kasus nyata pemantauan lalu lintas dan penegakan hukum elektronik (ETLE):
 - **`pipeline.py`**: Pipeline pemrosesan frame video, deteksi garis hitung virtual, dan auto-logging ke koleksi foto.
 - **`detector.py`**: Pelacakan objek multi-kelas (mobil, motor, bus, truk, orang) berbasis YOLOv8 dan ByteTrack.
 - **`ocr_engine.py`**: Pipeline pra-pemrosesan citra plat nomor (Grayscale, Upscale, CLAHE, Denoising, Otsu) dan EasyOCR.
 - **`visualizer.py`**: Visualizer anotasi bounding box dan label visual.
 - **`database.py`**: Manajemen basis data SQLite multi-tabel (`traffic_logs`, `violations`, `document_validations`).
-- **`app.py`**: Dashboard Web interaktif Streamlit 4 Tab otentik.
+- **`api.py`**: Backend REST, MJPEG streaming, dan SSE live-alerts berbasis **FastAPI** yang membungkus modul OOP eksisting.
+- **`frontend/`**: Dashboard Web modern berbasis **React 19 + TypeScript + Tailwind CSS v4 + Motion (`motion/react`) + Zustand + Zod** (5 Tab).
+- **`app.py`**: Dashboard Web Streamlit (versi awal / legacy reference).
 
 ---
 
@@ -149,26 +151,45 @@ Anda dapat menjalankan CLI interaktif atau menganalisis file foto langsung di te
 
 ---
 
-### B. Menjalankan Dashboard Web Streamlit
+### B. Menjalankan Dashboard Web Modern (React TS + FastAPI) — Rekomendasi
+1. **Cara Cepat (Windows PowerShell — membuka 2 jendela otomatis):**
+   ```powershell
+   .\start-dev.ps1
+   ```
+2. **Atau manual di 2 terminal terpisah:**
+   - **Terminal 1 (Backend FastAPI `:8000`):**
+     ```powershell
+     .venv\Scripts\python.exe -m uvicorn api:app --reload --port 8000
+     ```
+   - **Terminal 2 (Frontend Vite `:5173`):**
+     ```powershell
+     cd frontend; pnpm dev
+     ```
+Akses dashboard di **`http://localhost:5173`** (Dokumentasi Swagger API: `http://127.0.0.1:8000/docs`). Fitur 5 Tab mencakup:
+1. **🎥 Live Stream & Monitoring**: Pemantauan video CCTV / webcam / demo video (MJPEG + SSE alerts), serta mode snapshot inspeksi citra statis.
+2. **🚨 Log Pelanggaran & Bukti**: Register pelanggaran SQLite, peninjauan foto forensik pengendara & plat nomor, payload JSON, serta ekspor CSV/Excel.
+3. **📄 Validasi Dokumen (SIM/STNK)**: Verifikasi dokumen berkendara via multimodal OCR dan *cross-check* pencocokan nomor polisi kamera.
+4. **📊 Statistik & Galeri Koleksi**: Grafik arus lalu lintas (Recharts), galeri `PhotoCollection` (`cari_by_tag`, `filter_kategori`, filter `Safe Only / Unsafe Only`, `Counter` top tags), laporan moderasi (`ContentModerator`), dan ekspor CSV (SOLID: SRP).
+5. **🧪 AI Lab (Batch & Komparasi)**: Pemrosesan multi-foto (`PhotoCollection.batch_analyze`) dan komparasi 2 provider Vision AI (`YOLOv8`, `Gemini`, `GPT-4o`, `Mock`) secara berdampingan.
+
+### C. Menjalankan Dashboard Web Streamlit (Legacy)
 ```bash
 uv run streamlit run app.py
-# atau: streamlit run app.py
 ```
-Akses di browser pada alamat `http://localhost:8501`. Fitur 4 Tab mencakup:
-1. **🎥 Tab 1 - Live Stream & Monitoring**: Pemantauan video CCTV / webcam / demo video dengan garis hitung virtual (*line crossing*), serta mode snapshot inspeksi citra statis.
-2. **🚨 Tab 2 - Log Pelanggaran & Bukti**: Buku register pelanggaran lalu lintas terintegrasi database SQLite, galeri foto forensik pengendara & plat nomor, dan tombol ekspor CSV/Excel.
-3. **📄 Tab 3 - Validasi Dokumen (SIM/STNK)**: Verifikasi keabsahan dokumen berkendara via multimodal OCR dan *cross-check* pencocokan nomor polisi terhadap tangkapan kamera.
-4. **📊 Tab 4 - Statistik & Galeri Koleksi**: Visualisasi metrik arus lalu lintas, galeri foto hasil analisis (`PhotoCollection`), pencarian tag (`cari_by_tag`), filter kategori (`filter_kategori`), statistik 8 tag terpopuler (`collections.Counter`), laporan moderasi keselamatan (`ContentModerator`), dan tombol ekspor data koleksi ke CSV (SOLID: SRP).
+Akses di browser pada alamat `http://localhost:8501`.
 
 ---
 
-## 🧪 Rangkaian Pengujian Pytest
+## 🧪 Rangkaian Pengujian Pytest & Vitest
 
-Rangkaian pengujian otomatis terisolasi telah disiapkan pada folder `tests/` untuk memverifikasi fungsionalitas normal maupun **skenario kasus salah (Negative Testing / Exception Handling)**:
+Rangkaian pengujian otomatis terisolasi telah disiapkan pada folder `tests/` (66 test backend) dan `frontend/src/` (16 test frontend) untuk memverifikasi fungsionalitas normal maupun **skenario kasus salah (Negative Testing / Exception Handling)**:
 
 ```bash
-uv run pytest -v
-# atau: pytest -v
+# Backend (Pytest - 66 tests)
+.venv\Scripts\python.exe -m pytest -v
+
+# Frontend (ESLint + Vitest 16 tests + TypeScript Build)
+cd frontend; pnpm run lint; pnpm run test:run; pnpm run build
 ```
 
 ### Rincian Cakupan Pengujian:

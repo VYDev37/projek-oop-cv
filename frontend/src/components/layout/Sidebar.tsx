@@ -18,7 +18,12 @@ import {
   type GeminiModel,
   type VisionStrategy,
 } from '../../schemas';
-import { useCollectionStore, useConfigStore, useMonitoringStore } from '../../store';
+import {
+  useAiLabStore,
+  useCollectionStore,
+  useConfigStore,
+  useMonitoringStore,
+} from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
 export function Sidebar() {
@@ -80,6 +85,7 @@ export function Sidebar() {
   const handleResetAll = async () => {
     await resetSystem();
     useMonitoringStore.getState().resetLiveState();
+    useAiLabStore.getState().clearResults();
     await Promise.all([
       useCollectionStore.getState().fetchStats(),
       useCollectionStore.getState().fetchCollection(),

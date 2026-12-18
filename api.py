@@ -87,6 +87,7 @@ class AppState:
         self.openai_api_key: str = OPENAI_API_KEY
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
         self.uploaded_videos: "OrderedDict[str, Path]" = OrderedDict()
+        self.batch_uploads: List[Path] = []
         self.last_fps: float = 0.0
         self.inference_lock = threading.Lock()
         self.collection_lock = threading.Lock()
@@ -364,6 +365,9 @@ def reset_system() -> Dict[str, Any]:
         for vid_path in state.uploaded_videos.values():
             vid_path.unlink(missing_ok=True)
         state.uploaded_videos.clear()
+        for batch_path in state.batch_uploads:
+            batch_path.unlink(missing_ok=True)
+        state.batch_uploads.clear()
     return {
         "status": "reset",
         "config": _build_config_payload(),
@@ -493,6 +497,8 @@ async def inspect_batch(
             safe_stem = Path(upload.filename or "upload").stem[:40]
             dest_path = UPLOADS_DIR / f"batch_{uuid4().hex[:6]}_{safe_stem}{ext}"
             await asyncio.to_thread(dest_path.write_bytes, raw_bytes)
+            with state.videos_lock:
+                state.batch_uploads.append(dest_path)
             raw_inputs.append(dest_path)
 
     return await asyncio.to_thread(_run_batch_analysis, raw_inputs)
