@@ -24,6 +24,10 @@ const QUICK_PROMPTS = [
   'Bagaimana alur validasi STNK dan konfirmasi tilang?',
 ] as const;
 
+function isSafeHttpUrl(uri?: string | null): uri is string {
+  return typeof uri === 'string' && /^https?:\/\//i.test(uri.trim());
+}
+
 export function ChatWidget() {
   const isOpen = useChatStore((s) => s.isOpen);
   const messages = useChatStore((s) => s.messages);
@@ -203,7 +207,7 @@ export function ChatWidget() {
                         {!isUser && msg.sources && msg.sources.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1 border-t border-slate-200/70 pt-2 dark:border-slate-700/70">
                             {msg.sources.slice(0, 4).map((src, idx) =>
-                              src.uri ? (
+                              isSafeHttpUrl(src.uri) ? (
                                 <a
                                   key={`${src.uri}-${idx}`}
                                   href={src.uri}
@@ -216,13 +220,23 @@ export function ChatWidget() {
                                   <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                                 </a>
                               ) : (
-                                <span
+                                <button
                                   key={`${src.title}-${idx}`}
-                                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-1.5 py-0.5 text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300"
+                                  type="button"
+                                  disabled={isSending}
+                                  title={`Tanyakan tentang ${src.title}`}
+                                  onClick={() => {
+                                    const followUp =
+                                      src.source_type === 'database'
+                                        ? 'Tampilkan ringkasan data pelanggaran dan validasi dokumen di sistem saat ini'
+                                        : `Jelaskan lebih detail tentang ${src.title}`;
+                                    void sendMessage(followUp);
+                                  }}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white/80 px-1.5 py-0.5 text-[10px] text-slate-600 transition-colors hover:border-blue-400 hover:bg-blue-50/70 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:border-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-300"
                                 >
                                   <Database className="h-2.5 w-2.5 shrink-0" />
                                   <span className="max-w-[150px] truncate">{src.title}</span>
-                                </span>
+                                </button>
                               )
                             )}
                           </div>

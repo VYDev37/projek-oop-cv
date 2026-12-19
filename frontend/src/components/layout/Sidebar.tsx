@@ -30,6 +30,8 @@ export function Sidebar() {
   const sidebarOpen = useConfigStore((s) => s.sidebarOpen);
   const geminiConnected = useConfigStore((s) => s.gemini_connected);
   const openaiConnected = useConfigStore((s) => s.openai_connected);
+  const geminiKeyPreview = useConfigStore((s) => s.gemini_key_preview);
+  const openaiKeyPreview = useConfigStore((s) => s.openai_key_preview);
   const geminiModel = useConfigStore((s) => s.gemini_model);
   const visionStrategy = useConfigStore((s) => s.vision_strategy);
   const activeStrategyClass = useConfigStore((s) => s.active_strategy_class);
@@ -164,7 +166,11 @@ export function Sidebar() {
                 type={showKey ? 'text' : 'password'}
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder={geminiConnected ? '•••••••• (tersimpan)' : 'Masukkan API Key...'}
+                placeholder={
+                  geminiConnected
+                    ? geminiKeyPreview || '•••••••• (tersimpan)'
+                    : 'Masukkan API Key...'
+                }
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
               <button
@@ -185,6 +191,11 @@ export function Sidebar() {
               Simpan
             </button>
           </div>
+          {geminiConnected && geminiKeyPreview && (
+            <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+              Key aktif: {geminiKeyPreview} • tersimpan di .env
+            </p>
+          )}
 
           <div className="space-y-1">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -226,7 +237,11 @@ export function Sidebar() {
                 type={showOpenAiKey ? 'text' : 'password'}
                 value={openAiKeyInput}
                 onChange={(e) => setOpenAiKeyInput(e.target.value)}
-                placeholder={openaiConnected ? '•••••••• (tersimpan)' : 'sk-... (opsional)'}
+                placeholder={
+                  openaiConnected
+                    ? openaiKeyPreview || '•••••••• (tersimpan)'
+                    : 'sk-... (opsional)'
+                }
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
               <button
@@ -247,6 +262,11 @@ export function Sidebar() {
               Simpan
             </button>
           </div>
+          {openaiConnected && openaiKeyPreview && (
+            <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+              Key aktif: {openaiKeyPreview} • tersimpan di .env
+            </p>
+          )}
         </section>
 
         <hr className="border-slate-200 dark:border-slate-800" />
