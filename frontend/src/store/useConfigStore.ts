@@ -48,6 +48,8 @@ export const useConfigStore = create<ConfigStore>()(
   subscribeWithSelector((set) => ({
     gemini_connected: false,
     openai_connected: false,
+    gemini_key_preview: '',
+    openai_key_preview: '',
     gemini_model: 'gemini-3.1-flash-lite',
     vision_strategy: 'yolov8' as VisionStrategy,
     active_strategy_class: 'YOLOv8VisionClient',

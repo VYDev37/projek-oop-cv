@@ -11,6 +11,7 @@ import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Set, Tuple
+from urllib.parse import urlparse
 
 import requests
 from google import genai
@@ -72,6 +73,22 @@ _SYNONYM_MAP: Dict[str, Tuple[str, ...]] = {
     "data": ("statistik", "jumlah", "total", "laporan", "database", "pelanggaran"),
     "aturan": ("uu", "llaj", "pasal", "hukum", "peraturan", "sop"),
 }
+
+
+def _summarize_provider_error(provider: str, exc: Exception) -> str:
+    """Menyusun ringkasan error yang aman untuk UI tanpa membocorkan raw exception/URL internal."""
+    raw = str(exc).lower()
+    if "402" in raw or "prepayment" in raw:
+        reason = "kredit/billing habis (402)"
+    elif "429" in raw or "rate limit" in raw or "quota" in raw:
+        reason = "batas permintaan tercapai (429)"
+    elif "401" in raw or "invalid api key" in raw or "api_key_invalid" in raw:
+        reason = "API key tidak valid (401)"
+    elif "timeout" in raw or "timed out" in raw:
+        reason = "waktu koneksi habis"
+    else:
+        reason = "gangguan layanan sementara"
+    return f"{provider} tidak dapat dihubungi ({reason})"
 
 
 def _tokenize(text: str) -> Set[str]:
@@ -520,7 +537,7 @@ class TrafficChatbotService:
                 )
             except Exception as exc:
                 logger.warning("Gemini chat gagal, mencoba fallback: %s", exc)
-                fallback_notices.append(f"Gemini tidak dapat dihubungi ({exc})")
+                fallback_notices.append(_summarize_provider_error("Gemini", exc))
 
         # 3. Fallback Provider: OpenAI via HTTP requests
         if openai_api_key:
@@ -539,7 +556,7 @@ class TrafficChatbotService:
                 return result
             except Exception as exc:
                 logger.warning("OpenAI chat fallback gagal: %s", exc)
-                fallback_notices.append(f"OpenAI tidak dapat dihubungi ({exc})")
+                fallback_notices.append(_summarize_provider_error("OpenAI", exc))
 
         # 4. Fallback Akhir: Mode Simulasi Lokal (tanpa halusinasi)
         return self._simulate_local_answer(
@@ -587,21 +604,28 @@ class TrafficChatbotService:
             err_lower = str(tool_err).lower()
             if any(
                 hint in err_lower
-                for hint in ("tool", "google_search", "search", "unsupported", "not enabled")
+                for hint in ("api_key_invalid", "api key not valid", "invalid api key", "401")
             ):
-                logger.info("Google Search tool tidak didukung model %s, retry tanpa tool.", model_name)
-                config_no_tool = types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=0.2,
-                )
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=config_no_tool,
-                )
-                notice = "Google Search grounding tidak tersedia untuk model ini; jawaban memakai RAG lokal."
-            else:
                 raise
+
+            logger.info(
+                "Google Search grounding gagal pada model %s (%s), retry tanpa tool.",
+                model_name,
+                tool_err,
+            )
+            config_no_tool = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.2,
+            )
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=config_no_tool,
+            )
+            notice = (
+                "Peringatan: Google Search grounding tidak dapat digunakan saat ini; "
+                "jawaban tetap dihasilkan AI menggunakan konteks RAG lokal."
+            )
 
         raw_text = (getattr(response, "text", None) or "").strip()
         if not raw_text:
@@ -656,9 +680,14 @@ class TrafficChatbotService:
                 continue
             uri = getattr(web, "uri", None)
             title = getattr(web, "title", None) or uri or "Google Search"
-            if uri and uri not in seen_uris:
-                seen_uris.add(uri)
-                sources.append(ChatSource(title=str(title), uri=str(uri), source_type="web"))
+            if uri:
+                parsed_uri = urlparse(str(uri).strip())
+                if parsed_uri.scheme.lower() not in ("http", "https"):
+                    continue
+                clean_uri = str(uri).strip()
+                if clean_uri not in seen_uris:
+                    seen_uris.add(clean_uri)
+                    sources.append(ChatSource(title=str(title), uri=clean_uri, source_type="web"))
         return sources
 
     def _call_openai(
@@ -747,7 +776,8 @@ class TrafficChatbotService:
         else:
             for chunk in kb_chunks[:2]:
                 sections.append(f"**{chunk.title}**\n{chunk.content}")
-            sections.append(f"**Ringkasan Sistem:**\n{db_text.splitlines()[1]} | {db_text.splitlines()[2]}")
+            summary_lines = "\n".join(db_text.splitlines()[1:3])
+            sections.append(f"**Ringkasan Sistem:**\n{summary_lines}")
 
         notice_text = (
             "; ".join(notices) + ". Menampilkan jawaban dari basis pengetahuan & database lokal."

@@ -94,14 +94,19 @@ def test_chatbot_service_gemini_with_google_search_and_tool_fallback(tmp_path):
             self.calls += 1
             if self.fail_with_tool and getattr(config, "tools", None):
                 raise RuntimeError("google_search tool unsupported for this tier")
-            chunk = SimpleNamespace(
-                web=SimpleNamespace(title="UU LLAJ Pasal 291", uri="https://example.go.id/uu-llaj")
-            )
+            chunks = [
+                SimpleNamespace(
+                    web=SimpleNamespace(title="UU LLAJ Pasal 291", uri="https://example.go.id/uu-llaj")
+                ),
+                SimpleNamespace(
+                    web=SimpleNamespace(title="Unsafe Link", uri="javascript:alert(1)")
+                ),
+            ]
             return SimpleNamespace(
                 text="Pengendara motor wajib mengenakan **helm SNI** (Pasal 291 UU LLAJ).",
                 candidates=[
                     SimpleNamespace(
-                        grounding_metadata=SimpleNamespace(grounding_chunks=[chunk])
+                        grounding_metadata=SimpleNamespace(grounding_chunks=chunks)
                     )
                 ],
             )
@@ -121,6 +126,7 @@ def test_chatbot_service_gemini_with_google_search_and_tool_fallback(tmp_path):
     assert res.grounded_with_search is True
     assert res.guardrail_blocked is False
     assert any(s.source_type == "web" and s.uri == "https://example.go.id/uu-llaj" for s in res.sources)
+    assert not any((s.uri or "").startswith("javascript:") for s in res.sources)
 
     # 2. Retry tanpa tool jika google_search ditolak model
     fake_client_no_tool = SimpleNamespace(models=FakeGeminiModels(fail_with_tool=True))
@@ -137,6 +143,37 @@ def test_chatbot_service_gemini_with_google_search_and_tool_fallback(tmp_path):
     assert res_retry.provider == "Gemini"
     assert res_retry.grounded_with_search is False
     assert res_retry.notice is not None
+    assert "Peringatan: Google Search grounding" in res_retry.notice
+
+    # 3. Retry tanpa tool juga saat 402 RESOURCE_EXHAUSTED pada Google Search grounding
+    class FakeGeminiModels402:
+        def __init__(self):
+            self.calls = 0
+
+        def generate_content(self, model, contents, config):
+            self.calls += 1
+            if getattr(config, "tools", None):
+                raise RuntimeError("402 RESOURCE_EXHAUSTED: Your prepayment credits are depleted.")
+            return SimpleNamespace(
+                text="Pengendara wajib memakai **helm SNI** sesuai Pasal 291 UU LLAJ.",
+                candidates=[],
+            )
+
+    fake_client_402 = SimpleNamespace(models=FakeGeminiModels402())
+    res_402_retry = service.chat(
+        "Apa aturan helm SNI?",
+        [],
+        gemini_api_key="AIza-fake-key",
+        gemini_model="gemini-3.1-flash-lite",
+        gemini_sdk_client=fake_client_402,
+        openai_api_key="",
+        db_manager=db,
+    )
+    assert fake_client_402.models.calls == 2
+    assert res_402_retry.provider == "Gemini"
+    assert res_402_retry.grounded_with_search is False
+    assert res_402_retry.notice is not None
+    assert "Peringatan: Google Search grounding" in res_402_retry.notice
 
 
 def test_chatbot_service_openai_fallback_and_simulation_and_layer2_refusal(monkeypatch, tmp_path):
@@ -182,6 +219,28 @@ def test_chatbot_service_openai_fallback_and_simulation_and_layer2_refusal(monke
     assert res_sim.provider == "Simulasi Lokal"
     assert "Total pelanggaran tercatat" in res_sim.reply
     assert res_sim.guardrail_blocked is False
+
+    # Sanitasi notice ketika Gemini gagal total dengan raw error 402
+    class FakeAlwaysFailGemini:
+        def __init__(self):
+            self.models = self
+
+        def generate_content(self, model, contents, config):
+            raise RuntimeError("402 RESOURCE_EXHAUSTED {'error': {'message': 'Your prepayment credits are depleted https://aistudio.google.com'}}")
+
+    res_sanitized = service.chat(
+        "Apa aturan helm SNI?",
+        [],
+        gemini_api_key="demo-key",
+        gemini_model="gemini-3.1-flash-lite",
+        gemini_sdk_client=FakeAlwaysFailGemini(),
+        openai_api_key="",
+        db_manager=db,
+    )
+    assert res_sanitized.provider == "Simulasi Lokal"
+    assert res_sanitized.notice is not None
+    assert "kredit/billing habis (402)" in res_sanitized.notice
+    assert "aistudio.google.com" not in res_sanitized.notice
 
 
 def test_api_chat_endpoint_roundtrip(monkeypatch):

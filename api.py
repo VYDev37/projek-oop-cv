@@ -13,9 +13,10 @@ import io
 import json
 import logging
 import os
+import re
 import threading
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Set
@@ -33,6 +34,7 @@ from pydantic import BaseModel, Field
 
 from config import (
     ANNOTATED_DIR,
+    BASE_DIR,
     COUNTING_LINE_Y_RATIO,
     DEFAULT_GPT4_MODEL,
     EVIDENCE_DIR,
@@ -41,6 +43,7 @@ from config import (
     SAMPLES_DIR,
     UPLOADS_DIR,
 )
+from dotenv import set_key
 from chatbot_rag import ChatHistoryItem, ChatSource, TrafficChatbotService
 from database import db_manager
 from gemini_client import gemini_client
@@ -63,6 +66,7 @@ from vision_client import (
 )
 
 logger = logging.getLogger(__name__)
+ENV_FILE_PATH = BASE_DIR / ".env"
 
 CORS_ORIGINS = [
     origin.strip()
@@ -73,6 +77,8 @@ MAX_IMAGE_UPLOAD_BYTES = int(float(os.getenv("MAX_IMAGE_UPLOAD_MB", "10")) * 102
 MAX_VIDEO_UPLOAD_BYTES = int(float(os.getenv("MAX_VIDEO_UPLOAD_MB", "100")) * 1024 * 1024)
 MAX_RETAINED_VIDEOS = max(1, int(os.getenv("MAX_RETAINED_VIDEOS", "5")))
 MAX_BATCH_FILES = 20
+CHAT_RATE_LIMIT_MAX = 20
+CHAT_RATE_LIMIT_WINDOW_SEC = 60.0
 ALLOWED_IMAGE_EXTS: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 ALLOWED_VIDEO_EXTS: Set[str] = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 
@@ -95,6 +101,8 @@ class AppState:
         self.inference_lock = threading.Lock()
         self.collection_lock = threading.Lock()
         self.videos_lock = threading.Lock()
+        self.chat_rate_lock = threading.Lock()
+        self.chat_rate_buckets: Dict[str, deque] = {}
 
 
 state = AppState()
@@ -109,8 +117,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 # Mount direktori media statis
@@ -219,6 +227,47 @@ def _create_vision_client(
     return VisionClientFactory.create("mock")
 
 
+def _mask_api_key(value: str) -> str:
+    """Mengembalikan preview API key yang disamarkan (misal AIza••••x9Qw)."""
+    cleaned = value.strip()
+    if not cleaned:
+        return ""
+    if len(cleaned) <= 8:
+        return "••••"
+    return f"{cleaned[:4]}••••{cleaned[-4:]}"
+
+
+def _persist_env_value(key_name: str, value: str) -> None:
+    """Menyimpan konfigurasi ke file .env agar persisten saat reload/restart."""
+    if "\r" in value or "\n" in value:
+        raise HTTPException(
+            status_code=400,
+            detail="Nilai konfigurasi tidak boleh mengandung karakter baris baru.",
+        )
+    try:
+        ENV_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        if not ENV_FILE_PATH.exists():
+            ENV_FILE_PATH.touch()
+        set_key(str(ENV_FILE_PATH), key_name, value, quote_mode="never")
+    except Exception as exc:
+        logger.warning("Gagal menyimpan %s ke .env: %s", key_name, exc)
+
+
+def _enforce_chat_rate_limit(client_ip: str) -> None:
+    """Membatasi jumlah permintaan chat per IP menggunakan sliding window 60 detik."""
+    now = time.monotonic()
+    with state.chat_rate_lock:
+        bucket = state.chat_rate_buckets.setdefault(client_ip, deque())
+        while bucket and (now - bucket[0]) > CHAT_RATE_LIMIT_WINDOW_SEC:
+            bucket.popleft()
+        if len(bucket) >= CHAT_RATE_LIMIT_MAX:
+            raise HTTPException(
+                status_code=429,
+                detail="Terlalu banyak permintaan chat. Coba lagi sebentar lagi.",
+            )
+        bucket.append(now)
+
+
 def _build_config_payload() -> Dict[str, Any]:
     """Menyusun payload konfigurasi sistem saat ini."""
     with state.collection_lock:
@@ -227,6 +276,8 @@ def _build_config_payload() -> Dict[str, Any]:
     return {
         "gemini_connected": bool(gemini_client.api_key),
         "openai_connected": bool(state.openai_api_key),
+        "gemini_key_preview": _mask_api_key(gemini_client.api_key or ""),
+        "openai_key_preview": _mask_api_key(state.openai_api_key or ""),
         "gemini_model": gemini_client.model_name,
         "vision_strategy": state.vision_strategy,
         "active_strategy_class": state.service.strategy.__class__.__name__,
@@ -323,12 +374,15 @@ def update_config(payload: ConfigUpdateRequest) -> Dict[str, Any]:
                 gemini_client._init_client()
             else:
                 gemini_client.client = None
+            _persist_env_value("GEMINI_API_KEY", gemini_client.api_key)
 
         if payload.openai_api_key is not None:
             state.openai_api_key = payload.openai_api_key.strip()
+            _persist_env_value("OPENAI_API_KEY", state.openai_api_key)
 
         if payload.gemini_model is not None:
             gemini_client.model_name = payload.gemini_model
+            _persist_env_value("GEMINI_MODEL", gemini_client.model_name)
 
         if payload.conf_threshold is not None:
             pipeline.detector.conf_threshold = float(payload.conf_threshold)
@@ -497,7 +551,7 @@ async def inspect_batch(
                 content_type=upload.content_type,
                 label=upload.filename or "gambar",
             ) or ".jpg"
-            safe_stem = Path(upload.filename or "upload").stem[:40]
+            safe_stem = re.sub(r"[^a-zA-Z0-9_-]", "_", Path(upload.filename or "upload").stem)[:40] or "upload"
             dest_path = UPLOADS_DIR / f"batch_{uuid4().hex[:6]}_{safe_stem}{ext}"
             await asyncio.to_thread(dest_path.write_bytes, raw_bytes)
             with state.videos_lock:
@@ -921,7 +975,10 @@ class ChatResponse(BaseModel):
 
 
 @app.post("/api/chat", response_model=ChatResponse)
-def chat_with_assistant(payload: ChatRequest) -> ChatResponse:
+def chat_with_assistant(payload: ChatRequest, request: Request) -> ChatResponse:
+    client_ip = request.client.host if request.client else "unknown"
+    _enforce_chat_rate_limit(client_ip)
+
     cleaned_message = payload.message.strip()
     if not cleaned_message:
         raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")

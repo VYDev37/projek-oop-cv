@@ -13,6 +13,8 @@ export type GeminiModel = z.infer<typeof GeminiModelSchema>;
 export const AppConfigSchema = z.object({
   gemini_connected: z.boolean(),
   openai_connected: z.boolean().default(false),
+  gemini_key_preview: z.string().default(''),
+  openai_key_preview: z.string().default(''),
   gemini_model: z.string(),
   vision_strategy: VisionStrategySchema,
   active_strategy_class: z.string(),

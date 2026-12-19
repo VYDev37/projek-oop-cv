@@ -130,5 +130,99 @@ describe('ChatWidget', () => {
       expect(screen.getByText('Di luar cakupan modul')).toBeTruthy();
     });
   });
+
+  it('sends follow-up prompt when clicking local knowledge_base or database source chips', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          reply: 'Halo! Silakan tanyakan seputar aturan lalu lintas atau data ETLE.',
+          provider: 'Simulasi Lokal',
+          model: 'local-rag',
+          grounded_with_search: false,
+          guardrail_blocked: false,
+          sources: [
+            { title: 'Aturan Helm SNI & Pelanggaran TANPA_HELM', source_type: 'knowledge_base' },
+            { title: 'Database Lokal ETLE (SQLite)', source_type: 'database' },
+          ],
+          context_used: ['kb:helm_sni', 'db:violations'],
+          notice: null,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          reply: 'Detail Pasal 291 UU LLAJ tentang helm SNI.',
+          provider: 'Simulasi Lokal',
+          model: 'local-rag',
+          grounded_with_search: false,
+          guardrail_blocked: false,
+          sources: [],
+          context_used: ['kb:helm_sni'],
+          notice: null,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          reply: 'Ringkasan data pelanggaran dan dokumen saat ini.',
+          provider: 'Simulasi Lokal',
+          model: 'local-rag',
+          grounded_with_search: false,
+          guardrail_blocked: false,
+          sources: [],
+          context_used: ['db:violations'],
+          notice: null,
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MotionConfig reducedMotion="user">
+        <ChatWidget />
+      </MotionConfig>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /buka asisten aturan & etle/i }));
+    fireEvent.click(screen.getByRole('button', { name: /apa sanksi tidak memakai helm sni\?/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Aturan Helm SNI & Pelanggaran TANPA_HELM')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /aturan helm sni & pelanggaran tanpa_helm/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Detail Pasal 291 UU LLAJ/i)).toBeTruthy();
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/chat',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('Jelaskan lebih detail tentang Aturan Helm SNI & Pelanggaran TANPA_HELM'),
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /database lokal etle \(sqlite\)/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Ringkasan data pelanggaran dan dokumen saat ini\./i)).toBeTruthy();
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/chat',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('Tampilkan ringkasan data pelanggaran dan validasi dokumen di sistem saat ini'),
+      })
+    );
+  });
 });
 
