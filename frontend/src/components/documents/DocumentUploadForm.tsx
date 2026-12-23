@@ -74,10 +74,10 @@ export function DocumentUploadForm() {
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+      className="space-y-4 rounded-xl border border-line bg-card p-5"
     >
       <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted">
           Pilih Sampel atau Unggah Sendiri
         </span>
         <div className="flex flex-wrap gap-2">
@@ -85,15 +85,16 @@ export function DocumentUploadForm() {
             <button
               key={opt.id}
               type="button"
+              aria-pressed={activeSource === opt.id}
               onClick={() => {
                 setValue('source', opt.id, { shouldValidate: true });
                 setFileError(null);
               }}
               className={cn(
-                'rounded-lg border px-3 py-2 text-xs font-semibold transition',
+                'rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
                 activeSource === opt.id
-                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  ? 'border-accent bg-accent text-on-accent'
+                  : 'border-line bg-card text-ink hover:bg-subtle'
               )}
             >
               {opt.label}
@@ -103,17 +104,17 @@ export function DocumentUploadForm() {
       </div>
 
       <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+        <label className="block text-xs font-semibold text-ink">
           Nomor Plat Kendaraan Hasil Tangkapan Kamera
         </label>
         <input
           type="text"
           {...register('target_plate')}
           placeholder="Contoh: B 1234 ABC"
-          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
         />
         {errors.target_plate && (
-          <p className="text-xs text-rose-600 dark:text-rose-400">
+          <p className="text-xs text-danger">
             {errors.target_plate.message}
           </p>
         )}
@@ -121,9 +122,9 @@ export function DocumentUploadForm() {
 
       {activeSource === 'upload' && (
         <div className="space-y-2">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-blue-500 dark:border-slate-700 dark:bg-slate-800/50">
-            <UploadCloud className="mb-1.5 h-6 w-6 text-blue-600 dark:text-blue-400" />
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-canvas p-5 text-center transition-colors hover:border-accent hover:bg-accent-soft">
+            <UploadCloud className="mb-1.5 h-6 w-6 text-accent" />
+            <span className="text-xs font-semibold text-ink">
               {uploadedFile ? uploadedFile.name : 'Unggah Foto SIM atau STNK (JPG/PNG)'}
             </span>
             <input
@@ -140,12 +141,12 @@ export function DocumentUploadForm() {
               }}
             />
           </label>
-          {fileError && <p className="text-xs text-rose-600 dark:text-rose-400">{fileError}</p>}
+          {fileError && <p className="text-xs text-danger">{fileError}</p>}
         </div>
       )}
 
       {previewImageSrc && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950">
+        <div className="overflow-hidden rounded-xl border border-line bg-canvas p-2">
           <img
             src={previewImageSrc}
             alt="Pratinjau Dokumen"
@@ -157,7 +158,7 @@ export function DocumentUploadForm() {
       <button
         type="submit"
         disabled={isVerifying}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
       >
         {isVerifying ? (
           <>

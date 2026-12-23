@@ -42,22 +42,22 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
   const geminiConnected = useConfigStore((s) => s.gemini_connected);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
+    <header className="sticky top-0 z-20 border-b border-line bg-card/90 backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={toggleSidebar}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-lg border border-line bg-card p-2 text-ink transition-colors hover:bg-subtle"
             aria-label="Toggle panel kontrol"
           >
             <Menu className="h-4 w-4" />
           </button>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-slate-50">
+            <h1 className="text-lg font-bold tracking-tight text-ink sm:text-xl">
               Sistem Cerdas Pemantauan Lalu Lintas & Keselamatan Pengendara
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-muted">
               YOLOv8 + ByteTrack • EasyOCR Plat Nomor • Google Gemini AI Multimodal • OOP Command Center
             </p>
           </div>
@@ -72,7 +72,7 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-lg border border-line bg-card p-2 text-ink transition-colors hover:bg-subtle"
             aria-label="Toggle tema terang/gelap"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -82,7 +82,7 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
 
       {/* Tab Navigation */}
       <nav
-        className="flex gap-1 overflow-x-auto px-6 pb-0"
+        className="flex gap-1.5 overflow-x-auto px-6 pt-1 pb-3"
         aria-label="Navigasi utama"
         role="tablist"
       >
@@ -97,21 +97,23 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                'relative inline-flex shrink-0 items-center gap-2 px-4 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-inset sm:text-sm',
+                'relative inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm',
                 isActive
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'border-accent text-on-accent'
+                  : 'border-line bg-card text-ink hover:bg-subtle'
               )}
             >
-              <Icon className="h-4 w-4" />
-              {tab.label}
               {isActive && (
                 <motion.span
                   layoutId="active-main-tab-indicator"
                   transition={TRANSITION_TAB_INDICATOR}
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                  className="pointer-events-none absolute inset-0 rounded-lg bg-accent"
                 />
               )}
+              <span className="relative z-10 inline-flex items-center gap-2">
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </span>
             </button>
           );
         })}

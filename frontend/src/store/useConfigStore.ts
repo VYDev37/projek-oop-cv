@@ -25,6 +25,7 @@ export interface ConfigActions {
   updateConfig: (patch: ConfigUpdate) => Promise<void>;
   resetSystem: () => Promise<void>;
   toggleTheme: () => void;
+  setTheme: (theme: ThemeMode) => void;
   toggleSidebar: () => void;
   clearToast: () => void;
 }
@@ -41,7 +42,7 @@ function getInitialTheme(): ThemeMode {
       return 'dark';
     }
   }
-  return 'dark';
+  return 'light';
 }
 
 export const useConfigStore = create<ConfigStore>()(
@@ -119,6 +120,13 @@ export const useConfigStore = create<ConfigStore>()(
         }
         return { theme: next };
       });
+    },
+
+    setTheme: (next) => {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('etle-theme', next);
+      }
+      set({ theme: next });
     },
 
     toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),

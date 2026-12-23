@@ -19,7 +19,7 @@ export function StatisticsTab() {
   return (
     <section className="space-y-6">
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+        <div className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
           {error}
         </div>
       )}
@@ -34,25 +34,25 @@ export function StatisticsTab() {
           label="Total Kendaraan Terhitung"
           value={stats?.total_vehicles ?? 0}
           icon={<Car className="h-4 w-4" />}
-          accent="blue"
+          accent="leaf"
         />
         <MetricCard
           label="Total Pelanggaran"
           value={stats?.total_violations ?? 0}
           icon={<AlertTriangle className="h-4 w-4" />}
-          accent="rose"
+          accent="leaf"
         />
         <MetricCard
           label="Kepatuhan Helm"
           value={`${stats?.compliance_rate ?? 100}%`}
           icon={<ShieldCheck className="h-4 w-4" />}
-          accent="emerald"
+          accent="leaf"
         />
         <MetricCard
           label="Koleksi Foto"
           value={stats?.collection_count ?? 0}
           icon={<FolderCheck className="h-4 w-4" />}
-          accent="amber"
+          accent="leaf"
         />
       </motion.div>
 

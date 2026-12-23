@@ -15,9 +15,9 @@ export function MonitoringTab() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
+          <h2 className="text-base font-bold text-ink">
             Pemantauan Lalu Lintas Real-Time & Inspeksi ETLE
           </h2>
         </div>
@@ -27,7 +27,7 @@ export function MonitoringTab() {
       <MonitoringSummaryCard />
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+        <div className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
           {error}
         </div>
       )}

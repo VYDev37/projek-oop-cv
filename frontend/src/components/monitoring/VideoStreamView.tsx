@@ -107,10 +107,10 @@ export function VideoStreamView() {
   return (
     <div className="space-y-4">
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card p-4">
         <div className="flex flex-wrap items-center gap-3">
           {sourceType === 'upload_video' && (
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-subtle">
               {isUploadingVideo ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
@@ -135,8 +135,8 @@ export function VideoStreamView() {
             onClick={() => void handleToggleStream()}
             className={
               isStreaming
-                ? 'inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700'
-                : 'inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+                ? 'inline-flex items-center gap-2 rounded-lg bg-danger px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90'
+                : 'inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50'
             }
           >
             {isStreaming ? (
@@ -153,14 +153,14 @@ export function VideoStreamView() {
           </button>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2 text-xs text-muted">
           <span>
-            FPS: <strong className="font-mono text-slate-800 dark:text-slate-100">{fps.toFixed(1)}</strong>
+            FPS: <strong className="font-mono text-ink">{fps.toFixed(1)}</strong>
           </span>
           <span>•</span>
           <span>
             Garis Hitung:{' '}
-            <strong className="font-mono text-slate-800 dark:text-slate-100">
+            <strong className="font-mono text-ink">
               {Math.round(lineRatio * 100)}%
             </strong>
           </span>
@@ -168,15 +168,15 @@ export function VideoStreamView() {
       </div>
 
       {cameraError && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+        <div className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
           {cameraError}
         </div>
       )}
 
       {/* Stream + Live Alerts Feed */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-slate-950">
+        <div className="rounded-xl border border-line bg-card p-4 lg:col-span-7">
+          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg border border-dashed border-line bg-canvas">
             {isWebcamMode ? (
               <>
                 <video
@@ -193,7 +193,7 @@ export function VideoStreamView() {
                   />
                 )}
                 {!isStreaming && (
-                  <p className="absolute text-xs text-slate-400">
+                  <p className="absolute px-4 text-center text-xs text-muted">
                     Klik &ldquo;Mulai Pemantauan Video&rdquo; untuk mengaktifkan webcam
                   </p>
                 )}
@@ -205,7 +205,7 @@ export function VideoStreamView() {
                 className="h-full w-full object-contain"
               />
             ) : (
-              <p className="px-4 text-center text-xs text-slate-400">
+              <p className="px-4 text-center text-xs text-muted">
                 {sourceType === 'upload_video' && !uploadedVideoId
                   ? 'Unggah berkas video terlebih dahulu, lalu mulai pemantauan.'
                   : 'Klik "Mulai Pemantauan Video" untuk memulai stream real-time.'}
@@ -214,10 +214,10 @@ export function VideoStreamView() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-line bg-card p-4 lg:col-span-5">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
-              <BellRing className="h-4 w-4 text-rose-500" />
+            <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+              <BellRing className="h-4 w-4 text-danger" />
               Umpan Pelanggaran Langsung
             </h3>
             {isStreaming && !isWebcamMode && sseStatus !== 'idle' && (
@@ -239,24 +239,22 @@ export function VideoStreamView() {
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs transition-shadow hover:shadow-xs dark:border-rose-900/60 dark:bg-rose-950/30"
+                    className="rounded-lg border border-danger-line bg-danger-soft p-3 text-xs transition-shadow hover:shadow-xs"
                   >
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <StatusBadge label={alert.violation_type} variant="danger" />
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {alert.timestamp}
-                      </span>
+                      <span className="text-[11px] text-muted">{alert.timestamp}</span>
                     </div>
-                    <p className="text-slate-700 dark:text-slate-200">
+                    <p className="text-ink">
                       <strong>Kendaraan:</strong> {alert.vehicle_type} (Track #{alert.track_id})
                     </p>
-                    <p className="text-slate-700 dark:text-slate-200">
+                    <p className="text-ink">
                       <strong>Plat Nomor (OCR):</strong>{' '}
-                      <code className="rounded bg-slate-900/10 px-1 py-0.5 font-mono dark:bg-white/10">
+                      <code className="rounded bg-card/70 px-1 py-0.5 font-mono">
                         {alert.license_plate}
                       </code>
                     </p>
-                    <p className="text-slate-600 dark:text-slate-300">
+                    <p className="text-muted">
                       <strong>Keparahan:</strong> {alert.severity} | <strong>Tindakan:</strong>{' '}
                       {alert.recommended_action}
                     </p>
@@ -265,7 +263,7 @@ export function VideoStreamView() {
               </AnimatePresence>
             </div>
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+            <div className="rounded-lg border border-line bg-canvas p-4 text-xs text-muted">
               Belum ada pelanggaran terdeteksi pada aliran saat ini.
             </div>
           )}

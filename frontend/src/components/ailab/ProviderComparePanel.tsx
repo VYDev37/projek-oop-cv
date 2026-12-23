@@ -42,19 +42,19 @@ export function ProviderComparePanel() {
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div className="space-y-4 rounded-xl border border-line bg-card p-5">
       <div>
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-50">
-          <GitCompare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+        <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+          <GitCompare className="h-4 w-4 text-accent" />
           Komparasi 2 Provider Vision AI
         </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-muted">
           Bandingkan caption, kategori, tag, dan kecepatan pemrosesan antara 2 engine Vision AI secara berdampingan.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-12">
-        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-center transition-colors hover:border-blue-500 md:col-span-5 dark:border-slate-700 dark:bg-slate-800/50">
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-canvas p-4 text-center transition-colors hover:border-accent hover:bg-accent-soft md:col-span-5">
           {previewUrl ? (
             <img
               src={previewUrl}
@@ -63,8 +63,8 @@ export function ProviderComparePanel() {
             />
           ) : (
             <>
-              <UploadCloud className="mb-1.5 h-6 w-6 text-blue-600 dark:text-blue-400" />
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <UploadCloud className="mb-1.5 h-6 w-6 text-accent" />
+              <span className="text-xs font-semibold text-ink">
                 Unggah 1 Foto untuk Komparasi
               </span>
             </>
@@ -80,7 +80,7 @@ export function ProviderComparePanel() {
         <div className="flex flex-col justify-center gap-3 md:col-span-7">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-muted">
                 Provider A
               </label>
               <select
@@ -89,7 +89,7 @@ export function ProviderComparePanel() {
                   const parsed = VisionStrategySchema.safeParse(e.target.value);
                   if (parsed.success) setProviderA(parsed.data);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none"
               >
                 {PROVIDER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -100,7 +100,7 @@ export function ProviderComparePanel() {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <label className="block text-xs font-semibold text-muted">
                 Provider B
               </label>
               <select
@@ -109,7 +109,7 @@ export function ProviderComparePanel() {
                   const parsed = VisionStrategySchema.safeParse(e.target.value);
                   if (parsed.success) setProviderB(parsed.data);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-line bg-canvas px-2.5 py-2 text-xs text-ink focus:border-accent focus:outline-none"
               >
                 {PROVIDER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -124,7 +124,7 @@ export function ProviderComparePanel() {
             type="button"
             disabled={!file || isComparing}
             onClick={() => void handleCompare()}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isComparing ? (
               <>
@@ -149,7 +149,7 @@ export function ProviderComparePanel() {
             initial="initial"
             animate="animate"
             exit="exit"
-            className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800"
+            className="space-y-3 border-t border-line pt-4"
           >
             <div className="grid gap-4 md:grid-cols-2">
               {[
@@ -158,10 +158,10 @@ export function ProviderComparePanel() {
               ].map(({ label, data }) => (
                 <div
                   key={label}
-                  className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-800 dark:bg-slate-950"
+                  className="space-y-2 rounded-xl border border-line bg-canvas p-4 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-800 dark:text-slate-100">
+                    <span className="font-bold text-ink">
                       {label}: {data.name}
                     </span>
                     <StatusBadge
@@ -169,16 +169,16 @@ export function ProviderComparePanel() {
                       variant={data.is_safe ? 'success' : 'danger'}
                     />
                   </div>
-                  <p className="text-slate-600 dark:text-slate-300">
+                  <p className="text-muted">
                     <strong>Kategori:</strong> {data.kategori} •{' '}
                     <span className="font-mono">{data.processing_time_ms ?? 0} ms</span>
                   </p>
-                  <p className="text-slate-700 dark:text-slate-200">{data.caption}</p>
+                  <p className="text-ink">{data.caption}</p>
                   <div className="flex flex-wrap gap-1 pt-1">
                     {data.tags.map((t) => (
                       <span
                         key={t}
-                        className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                        className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent"
                       >
                         #{t}
                       </span>
@@ -188,7 +188,7 @@ export function ProviderComparePanel() {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-accent-soft px-4 py-2.5 text-xs text-ink">
               <span>
                 <strong>Tag Bersama:</strong>{' '}
                 {compareResult.shared_tags.length > 0

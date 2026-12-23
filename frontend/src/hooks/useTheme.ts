@@ -11,5 +11,6 @@ export function useTheme(): void {
     } else {
       root.classList.remove('dark');
     }
+    root.style.colorScheme = theme;
   }, [theme]);
 }

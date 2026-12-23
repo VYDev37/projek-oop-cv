@@ -45,21 +45,21 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <div className="flex min-h-screen bg-canvas text-ink">
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Header activeTab={activeTab} onTabChange={setActiveTab} />
 
-          <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+          <main className="mx-auto w-full max-w-[1140px] flex-1 p-4 sm:p-6">
             {configError && (
-              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="mb-4 rounded-xl border border-caution-line bg-caution-soft px-4 py-3 text-xs text-caution">
                 Peringatan koneksi backend: {configError}. Jalankan server FastAPI via{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px] dark:bg-amber-900/50">
+                <code className="rounded bg-card/60 px-1.5 py-0.5 font-mono text-[11px]">
                   .\start-dev.ps1
                 </code>{' '}
                 atau{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px] dark:bg-amber-900/50">
+                <code className="rounded bg-card/60 px-1.5 py-0.5 font-mono text-[11px]">
                   .venv\Scripts\python.exe -m uvicorn api:app --reload --port 8000
                 </code>
                 .
