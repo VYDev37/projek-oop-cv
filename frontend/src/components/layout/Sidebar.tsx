@@ -267,7 +267,7 @@ export function Sidebar() {
             }}
             className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
-            <option value="yolo">YOLO26 + EasyOCR (Local CV)</option>
+            <option value="yolov8">YOLOv8 + EasyOCR (Local CV)</option>
             <option value="gemini">Google Gemini Vision (Cloud)</option>
             <option value="gpt4">OpenAI GPT-4o Vision (Cloud / Simulasi)</option>
             <option value="mock">Mock Vision Engine (Offline)</option>

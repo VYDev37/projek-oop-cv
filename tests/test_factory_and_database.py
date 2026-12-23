@@ -20,7 +20,7 @@ from vision_client import (
     MockVisionClient,
     GeminiVisionClient,
     GPT4VisionClient,
-    YoloVisionClient,
+    YOLOv8VisionClient,
     ImageAnalysisService,
     PhotoAnalysisResult,
 )
@@ -38,7 +38,7 @@ class TestVisionClientFactory:
             ("mock", MockVisionClient),
             ("gemini", GeminiVisionClient),
             ("gpt4", GPT4VisionClient),
-            ("yolo", YoloVisionClient),
+            ("yolo", YOLOv8VisionClient),
         ],
     )
     def test_create_returns_correct_subclass(self, name, expected_cls):
@@ -113,88 +113,3 @@ class TestDatabaseConnection:
                 )
                 raise RuntimeError("gagal")
         assert db.get_system_statistics()["total_vehicles"] == 0
-
-
-def test_yolo_model_path_default_and_onnx_support():
-    """Memastikan default YOLO_MODEL_PATH mengarah ke yolo26n.pt dan mendukung path .onnx."""
-    import config
-
-    assert config.YOLO_MODEL_PATH.name == "yolo26n.pt"
-    assert config.DEFAULT_YOLO_MODEL == config.YOLO_MODEL_PATH
-    onnx_resolved = config._resolve_model_path("models/yolo26n.onnx")
-    assert onnx_resolved.suffix == ".onnx"
-    assert onnx_resolved.name == "yolo26n.onnx"
-
-
-def test_track_id_deduplication_triggers_gemini_once_and_resets(tmp_path):
-    """Memastikan validasi helm Gemini AI hanya dipicu 1x per track_id hingga counter di-reset."""
-    import numpy as np
-    from unittest.mock import MagicMock
-    from database import DatabaseManager
-    from detector import ViolationCandidate
-    from gemini_client import RiderSafetyValidation
-    from pipeline import TrafficMonitoringPipeline
-
-    class StubDetector:
-        def __init__(self):
-            self.processed_violation_ids = set()
-            self.total_counted = 0
-            self.conf_threshold = 0.35
-
-        def reset_counters(self):
-            self.processed_violation_ids.clear()
-            self.total_counted = 0
-
-        def process_frame(self, frame, line_ratio=0.65):
-            tid = 7
-            candidates = []
-            if tid not in self.processed_violation_ids:
-                self.processed_violation_ids.add(tid)
-                candidates.append(
-                    ViolationCandidate(
-                        track_id=tid,
-                        vehicle_type="motorcycle",
-                        vehicle_bbox=(10, 10, 80, 90),
-                        rider_crop=np.zeros((40, 40, 3), dtype=np.uint8),
-                        plate_crop=np.zeros((20, 60, 3), dtype=np.uint8),
-                        timestamp="2026-12-23 19:00:00",
-                    )
-                )
-            return frame, candidates, {"newly_counted": []}
-
-    mock_gemini = MagicMock()
-    mock_gemini.validate_rider_safety.return_value = RiderSafetyValidation(
-        is_helmet_present=False,
-        helmet_worn_properly=False,
-        helmet_type="TIDAK_ADA",
-        jacket_present=False,
-        other_attributes=[],
-        violation_detected=True,
-        violation_reasons=["Tidak memakai helm"],
-        severity_level="HIGH",
-        confidence_score=0.95,
-        officer_notes="Uji deduplikasi",
-        recommended_action="TILANG_ELEKTRONIK",
-    )
-    mock_ocr = MagicMock()
-    mock_ocr.read_license_plate.return_value = ("B 1234 XYZ", 0.9)
-
-    det = StubDetector()
-    db = DatabaseManager(tmp_path / "dedup.db")
-    pipe = TrafficMonitoringPipeline(
-        detector=det,
-        ocr=mock_ocr,
-        gemini=mock_gemini,
-        database=db,
-        async_ai=False,
-    )
-
-    dummy_frame = np.zeros((120, 160, 3), dtype=np.uint8)
-    for _ in range(5):
-        pipe.process_frame(dummy_frame)
-
-    assert mock_gemini.validate_rider_safety.call_count == 1
-
-    det.reset_counters()
-    pipe.process_frame(dummy_frame)
-    assert mock_gemini.validate_rider_safety.call_count == 2

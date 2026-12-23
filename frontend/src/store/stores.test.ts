@@ -41,7 +41,7 @@ describe('Zustand Stores', () => {
 
     expect(useConfigStore.getState().vision_strategy).toBe('mock');
     expect(useConfigStore.getState().active_strategy_class).toBe('MockVisionClient');
-    expect(listener).toHaveBeenCalledWith('mock', 'yolo');
+    expect(listener).toHaveBeenCalledWith('mock', 'yolov8');
 
     unsub();
   });

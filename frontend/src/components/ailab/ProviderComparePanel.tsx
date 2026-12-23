@@ -7,7 +7,7 @@ import { useAiLabStore } from '../../store';
 import { StatusBadge } from '../common/StatusBadge';
 
 const PROVIDER_OPTIONS: Array<{ value: VisionStrategy; label: string }> = [
-  { value: 'yolo', label: 'YOLO26 + EasyOCR (Local CV)' },
+  { value: 'yolov8', label: 'YOLOv8 + EasyOCR (Local CV)' },
   { value: 'gemini', label: 'Google Gemini Vision (Cloud)' },
   { value: 'gpt4', label: 'OpenAI GPT-4o Vision (Cloud / Simulasi)' },
   { value: 'mock', label: 'Mock Vision Engine (Offline)' },
