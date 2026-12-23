@@ -16,7 +16,7 @@ Seluruh 20 butir rubrik penilaian tugas besar diimplementasikan pada modul inti 
   - `GeminiVisionClient`: Integrasi Google GenAI SDK (`google-genai`) dengan structured JSON response.
   - `GPT4VisionClient`: Integrasi OpenAI GPT-4o Vision API via HTTP payload dengan fallback simulasi cerdas.
   - `MockVisionClient`: Mode offline deterministik tanpa API key untuk demo dan unit testing.
-  - `YOLOv8VisionClient`: Engine Computer Vision lokal berbasis YOLOv8 + EasyOCR.
+  - `YoloVisionClient`: Engine Computer Vision lokal berbasis YOLO26 + EasyOCR (mendukung bobot `.pt` dan `.onnx`).
   - `VisionAPIException`: Custom exception handling untuk kegagalan komunikasi, berkas tidak ditemukan, input tidak valid, dan error parsing JSON.
   - `PhotoAnalysisResult`: Pydantic data model terstruktur (`caption`, `tags`, `objects`, `kategori`, `is_safe`, `colors`, `ocr_text`).
   - `VisionClientFactory`: Penerapan **Factory Pattern** (`create("mock" | "gemini" | "gpt4" | "yolo")`, `register()` untuk provider baru).
@@ -32,7 +32,7 @@ Seluruh 20 butir rubrik penilaian tugas besar diimplementasikan pada modul inti 
   - Fungsi `display_photo_result(result, top_n_tags=5)` untuk menampilkan caption naratif dan top tag per foto sesuai spesifikasi rubrik.
 
 ### 🚀 2. Modul Ekstensi ETLE & Web Dashboard (FastAPI + React TS)
-- **`pipeline.py`**, **`detector.py`**, **`ocr_engine.py`**, **`visualizer.py`**, **`database.py`**: Pipeline Computer Vision (YOLOv8 + ByteTrack + EasyOCR), validasi dokumen SIM/STNK multimodal, serta basis data SQLite multi-tabel (`traffic_logs`, `violations`, `document_validations`).
+- **`pipeline.py`**, **`detector.py`**, **`ocr_engine.py`**, **`visualizer.py`**, **`database.py`**: Pipeline Computer Vision (YOLO26 + ByteTrack + EasyOCR), validasi dokumen SIM/STNK multimodal, serta basis data SQLite multi-tabel (`traffic_logs`, `violations`, `document_validations`).
 - **`api.py`**: Server **FastAPI** (REST API, MJPEG video streaming, SSE live-alerts, validasi upload & CORS, serta ekspor CSV/Excel) yang membungkus seluruh modul OOP di atas.
 - **`frontend/`**: Dashboard Web modern berbasis **React 19 + TypeScript + Tailwind CSS v4 + Motion (`motion/react`) + Zustand + Zod + Recharts** dengan 5 Tab utama (lihat [frontend/README.md](frontend/README.md)).
 
@@ -72,7 +72,7 @@ Seluruh 20 butir rubrik penilaian tugas besar diimplementasikan pada modul inti 
 
 ## 🏛️ Konsep OOP yang Diterapkan
 
-1. **Inheritance & Abstraction (ABC)**: `VisionClient(ABC)` diturunkan oleh `GeminiVisionClient`, `GPT4VisionClient`, `YOLOv8VisionClient`, dan `MockVisionClient`.
+1. **Inheritance & Abstraction (ABC)**: `VisionClient(ABC)` diturunkan oleh `GeminiVisionClient`, `GPT4VisionClient`, `YoloVisionClient`, dan `MockVisionClient`.
 2. **Polymorphism**: Pemanggilan `client.analyze(image)` berjalan seragam untuk seluruh subclass tanpa membedakan implementasi internalnya.
 3. **Exception Handling**: `VisionAPIException` menangani error jaringan, API error, parsing JSON rusak, dan input tidak valid.
 4. **3 Design Patterns**: **Strategy Pattern** (`ImageAnalysisService`), **Iterator Pattern** (`PhotoCollectionIterator`), dan **Factory Pattern** (`VisionClientFactory`).
@@ -100,7 +100,7 @@ Seluruh 20 butir rubrik penilaian tugas besar diimplementasikan pada modul inti 
   ```
 
 ### 3. Konfigurasi Environment Variable (Opsional)
-Salin `.env.example` menjadi `.env` dan isi API Key sesuai kebutuhan (tanpa API key, sistem tetap berjalan menggunakan engine lokal YOLOv8 & Mock offline):
+Salin `.env.example` menjadi `.env` dan isi API Key sesuai kebutuhan (tanpa API key, sistem tetap berjalan menggunakan engine lokal YOLO26 & Mock offline):
 ```env
 GEMINI_API_KEY=AIzaSy...
 GEMINI_MODEL=gemini-3.1-flash-lite
@@ -135,7 +135,7 @@ Buka **`http://localhost:5173`** di browser (Swagger API Docs tersedia di `http:
 2. **🚨 Log Pelanggaran & Bukti**: Register pelanggaran SQLite, peninjauan bukti forensik (crop pengendara & plat nomor + payload JSON), dan ekspor CSV/Excel.
 3. **📄 Validasi Dokumen (SIM/STNK)**: Verifikasi dokumen SIM/STNK dan *cross-check* kecocokan nomor polisi dengan tangkapan kamera.
 4. **📊 Statistik & Galeri Koleksi**: Grafik arus lalu lintas (Recharts), galeri `PhotoCollection` (pencarian tag, filter kategori, filter `Safe Only / Unsafe Only`, top tags `Counter`), laporan moderasi (`ContentModerator`), dan ekspor koleksi CSV.
-5. **🧪 AI Lab (Batch & Komparasi)**: Pemrosesan multi-foto (`PhotoCollection.batch_analyze`) dan komparasi 2 provider Vision AI (`YOLOv8`, `Gemini`, `GPT-4o`, `Mock`) secara berdampingan.
+5. **🧪 AI Lab (Batch & Komparasi)**: Pemrosesan multi-foto (`PhotoCollection.batch_analyze`) dan komparasi 2 provider Vision AI (`YOLO26`, `Gemini`, `GPT-4o`, `Mock`) secara berdampingan.
 
 ### B. Menjalankan via Baris Perintah (CLI)
 1. **Menu Interaktif Lengkap (Menu 1–10):**
@@ -169,4 +169,4 @@ Seluruh fungsionalitas inti, kasus negatif (`pytest.raises`), endpoint FastAPI, 
 cd frontend; pnpm run lint; pnpm run test:run; pnpm run build
 ```
 
-> **Catatan dependensi:** engine `mock`, `gemini`, dan `gpt4` tidak membutuhkan OpenCV/YOLO. Paket Computer Vision (`opencv-python`, `ultralytics`, `easyocr`, `torch`) hanya dimuat saat memakai `--provider yolo`, mode video, atau backend `api.py`.
+> **Catatan dependensi & ONNX:** engine `mock`, `gemini`, dan `gpt4` tidak membutuhkan OpenCV/YOLO. Paket Computer Vision (`opencv-python`, `ultralytics`, `easyocr`, `torch`) hanya dimuat saat memakai `--provider yolo`, mode video, atau backend `api.py`. Untuk inferensi CPU dengan ONNX, ekspor model secara terpisah (`yolo export model=yolo26n.pt format=onnx`) lalu setel `YOLO_MODEL_PATH=yolo26n.onnx` di `.env`.

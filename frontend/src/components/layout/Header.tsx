@@ -58,7 +58,7 @@ export function Header({ activeTab, onTabChange }: HeaderProps) {
               Sistem Cerdas Pemantauan Lalu Lintas & Keselamatan Pengendara
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              YOLOv8 + ByteTrack • EasyOCR Plat Nomor • Google Gemini AI Multimodal • OOP Command Center
+              YOLO26 + ByteTrack • EasyOCR Plat Nomor • Google Gemini AI Multimodal • OOP Command Center
             </p>
           </div>
         </div>

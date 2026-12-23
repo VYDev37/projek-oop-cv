@@ -1,6 +1,6 @@
 """
 Module: detector.py
-Deskripsi: Modul Computer Vision terpadu berbasis YOLOv8 dan ByteTrack untuk deteksi,
+Deskripsi: Modul Computer Vision terpadu berbasis YOLO26 dan ByteTrack untuk deteksi,
            pelacakan (tracking) kendaraan, penghitungan arus lalu lintas (virtual line crossing),
            serta pemotongan citra (cropping) otomatis pengendara dan plat nomor.
 """
@@ -8,7 +8,7 @@ Deskripsi: Modul Computer Vision terpadu berbasis YOLOv8 dan ByteTrack untuk det
 import time
 import logging
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional, Any, Set
+from typing import Dict, List, Tuple, Optional, Any, Set, Union
 from dataclasses import dataclass, field
 from collections import Counter
 import numpy as np
@@ -16,7 +16,7 @@ import numpy as np
 from ultralytics import YOLO
 
 from config import (
-    DEFAULT_YOLO_MODEL,
+    YOLO_MODEL_PATH,
     DEFAULT_TRACKER,
     CONFIDENCE_THRESHOLD,
     IOU_THRESHOLD,
@@ -62,17 +62,17 @@ class ViolationCandidate:
 
 
 class TrafficDetector:
-    """Detektor dan Pelacak Lalu Lintas Cerdas menggunakan YOLOv8 dan ByteTrack."""
+    """Detektor dan Pelacak Lalu Lintas Cerdas menggunakan YOLO26 dan ByteTrack."""
 
     def __init__(
         self,
-        model_path: str = DEFAULT_YOLO_MODEL,
+        model_path: Union[str, Path] = YOLO_MODEL_PATH,
         tracker_config: str = DEFAULT_TRACKER,
         conf_threshold: float = CONFIDENCE_THRESHOLD,
         iou_threshold: float = IOU_THRESHOLD,
         visualizer: Optional[TrafficVisualizer] = None,
     ):
-        self.model_path = model_path
+        self.model_path = Path(model_path)
         self.tracker_config = tracker_config
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
@@ -92,13 +92,17 @@ class TrafficDetector:
         self._load_model()
 
     def _load_model(self) -> None:
-        """Memuat bobot model YOLOv8."""
+        """Memuat bobot model YOLO26 (.pt atau .onnx)."""
         try:
-            logger.info("Memuat model YOLO: %s...", self.model_path)
-            self.model = YOLO(self.model_path)
-            logger.info("Model YOLO berhasil dimuat.")
+            model_ref = Path(self.model_path)
+            logger.info("Memuat model YOLO26: %s...", model_ref)
+            if model_ref.suffix.lower() == ".onnx":
+                self.model = YOLO(str(model_ref), task="detect")
+            else:
+                self.model = YOLO(str(model_ref))
+            logger.info("Model YOLO26 berhasil dimuat.")
         except Exception as e:
-            logger.error("Gagal memuat model YOLO (%s): %s", self.model_path, e)
+            logger.error("Gagal memuat model YOLO26 (%s): %s", self.model_path, e)
             raise
 
     def reset_counters(self) -> None:
@@ -289,14 +293,19 @@ class TrafficDetector:
         tracked_vehicles: List[TrackedObject] = []
         detected_persons: List[TrackedObject] = []
 
-        if results and results[0].boxes is not None and results[0].boxes.id is not None:
+        if (
+            results
+            and results[0].boxes is not None
+            and len(results[0].boxes) > 0
+            and results[0].boxes.id is not None
+        ):
             boxes = results[0].boxes.xyxy.cpu().numpy().astype(int)
             track_ids = results[0].boxes.id.cpu().numpy().astype(int)
             class_ids = results[0].boxes.cls.cpu().numpy().astype(int)
             confs = results[0].boxes.conf.cpu().numpy()
 
             for bbox, tid, cid, conf in zip(boxes, track_ids, class_ids, confs):
-                cls_name = COCO_CLASS_MAP.get(cid, None)
+                cls_name = COCO_CLASS_MAP.get(int(cid), None)
                 if cls_name is None:
                     continue
 
@@ -468,14 +477,14 @@ class TrafficDetector:
         detected_vehicles: List[TrackedObject] = []
         detected_persons: List[TrackedObject] = []
 
-        if results and results[0].boxes is not None:
+        if results and results[0].boxes is not None and len(results[0].boxes) > 0:
             boxes = results[0].boxes.xyxy.cpu().numpy().astype(int)
             class_ids = results[0].boxes.cls.cpu().numpy().astype(int)
             confs = results[0].boxes.conf.cpu().numpy()
 
             track_counter = 1
             for bbox, cid, conf in zip(boxes, class_ids, confs):
-                cls_name = COCO_CLASS_MAP.get(cid, None)
+                cls_name = COCO_CLASS_MAP.get(int(cid), None)
                 if cls_name is None:
                     continue
 

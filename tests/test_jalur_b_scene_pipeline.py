@@ -17,7 +17,7 @@ from visualizer import TrafficVisualizer
 
 
 class _StubDetector:
-    """Detector stub deterministik tanpa menjalankan inferensi berat YOLOv8."""
+    """Detector stub deterministik tanpa menjalankan inferensi berat YOLO26."""
 
     def __init__(self, candidates):
         self._candidates = candidates

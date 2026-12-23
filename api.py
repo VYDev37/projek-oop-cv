@@ -57,7 +57,7 @@ from vision_client import (
     VisionAPIException,
     VisionClient,
     VisionClientFactory,
-    YOLOv8VisionClient,
+    YoloVisionClient,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,8 +82,8 @@ class AppState:
         self.collection = PhotoCollection()
         self.moderator = ContentModerator()
         self.exporter = CollectionCSVExporter()
-        self.service = ImageAnalysisService(strategy=YOLOv8VisionClient())
-        self.vision_strategy: Literal["yolov8", "gemini", "gpt4", "mock"] = "yolov8"
+        self.service = ImageAnalysisService(strategy=YoloVisionClient())
+        self.vision_strategy: Literal["yolo", "gemini", "gpt4", "mock"] = "yolo"
         self.openai_api_key: str = OPENAI_API_KEY
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
         self.uploaded_videos: "OrderedDict[str, Path]" = OrderedDict()
@@ -198,20 +198,27 @@ def _validate_upload(
     return ext
 
 
+def _normalize_strategy_key(
+    strategy_key: Literal["yolo", "yolov8", "gemini", "gpt4", "mock"]
+) -> Literal["yolo", "gemini", "gpt4", "mock"]:
+    return "yolo" if strategy_key == "yolov8" else strategy_key
+
+
 def _create_vision_client(
-    strategy_key: Literal["yolov8", "gemini", "gpt4", "mock"]
+    strategy_key: Literal["yolo", "yolov8", "gemini", "gpt4", "mock"]
 ) -> VisionClient:
-    if strategy_key == "yolov8":
+    normalized = _normalize_strategy_key(strategy_key)
+    if normalized == "yolo":
         return VisionClientFactory.create(
             "yolo", conf_threshold=pipeline.detector.conf_threshold
         )
-    if strategy_key == "gemini":
+    if normalized == "gemini":
         return VisionClientFactory.create(
             "gemini",
             api_key=gemini_client.api_key,
             model_name=gemini_client.model_name,
         )
-    if strategy_key == "gpt4":
+    if normalized == "gpt4":
         return VisionClientFactory.create("gpt4", api_key=state.openai_api_key)
     return VisionClientFactory.create("mock")
 
@@ -293,7 +300,7 @@ class ConfigUpdateRequest(BaseModel):
     gemini_api_key: Optional[str] = None
     openai_api_key: Optional[str] = None
     gemini_model: Optional[Literal["gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]] = None
-    vision_strategy: Optional[Literal["yolov8", "gemini", "gpt4", "mock"]] = None
+    vision_strategy: Optional[Literal["yolo", "yolov8", "gemini", "gpt4", "mock"]] = None
     conf_threshold: Optional[float] = Field(default=None, ge=0.1, le=0.9)
     line_ratio: Optional[float] = Field(default=None, ge=0.3, le=0.9)
 
@@ -329,15 +336,16 @@ def update_config(payload: ConfigUpdateRequest) -> Dict[str, Any]:
 
         if payload.conf_threshold is not None:
             pipeline.detector.conf_threshold = float(payload.conf_threshold)
-            if isinstance(state.service.strategy, YOLOv8VisionClient):
+            if isinstance(state.service.strategy, YoloVisionClient):
                 state.service.strategy.conf_threshold = float(payload.conf_threshold)
 
         if payload.line_ratio is not None:
             state.line_ratio = float(payload.line_ratio)
 
         if payload.vision_strategy is not None:
-            state.vision_strategy = payload.vision_strategy
-            new_strategy = _create_vision_client(payload.vision_strategy)
+            normalized_strategy = _normalize_strategy_key(payload.vision_strategy)
+            state.vision_strategy = normalized_strategy
+            new_strategy = _create_vision_client(normalized_strategy)
 
             try:
                 state.service.set_strategy(new_strategy)
@@ -507,8 +515,8 @@ async def inspect_batch(
 def _run_compare_providers(
     raw_bytes: bytes,
     filename: str,
-    provider_a: Literal["yolov8", "gemini", "gpt4", "mock"],
-    provider_b: Literal["yolov8", "gemini", "gpt4", "mock"],
+    provider_a: Literal["yolo", "yolov8", "gemini", "gpt4", "mock"],
+    provider_b: Literal["yolo", "yolov8", "gemini", "gpt4", "mock"],
 ) -> Dict[str, Any]:
     try:
         pil_img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
@@ -526,8 +534,8 @@ def _run_compare_providers(
 @app.post("/api/inspect/compare")
 async def inspect_compare(
     file: UploadFile = File(...),
-    provider_a: Literal["yolov8", "gemini", "gpt4", "mock"] = Form("gpt4"),
-    provider_b: Literal["yolov8", "gemini", "gpt4", "mock"] = Form("mock"),
+    provider_a: Literal["yolo", "yolov8", "gemini", "gpt4", "mock"] = Form("gpt4"),
+    provider_b: Literal["yolo", "yolov8", "gemini", "gpt4", "mock"] = Form("mock"),
 ) -> Dict[str, Any]:
     raw_bytes = await file.read()
     _validate_upload(

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const VisionStrategySchema = z.enum(['yolov8', 'gemini', 'gpt4', 'mock']);
+export const VisionStrategySchema = z.enum(['yolo', 'gemini', 'gpt4', 'mock']);
 export type VisionStrategy = z.infer<typeof VisionStrategySchema>;
 
 export const GeminiModelSchema = z.enum([

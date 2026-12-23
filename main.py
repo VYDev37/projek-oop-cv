@@ -4,7 +4,7 @@ Deskripsi: Script eksekusi utama CLI untuk Sistem Cerdas Pemantauan Lalu Lintas 
            Mendukung:
            1. Pemantauan video langsung (CCTV / Webcam / Demo Video) via OpenCV
            2. Menu interaktif terminal berbasis Object-Oriented Programming (OOP):
-              - Analisis Foto Tunggal (YOLOv8 + EasyOCR + Moderasi)
+              - Analisis Foto Tunggal (YOLO26 + EasyOCR + Moderasi)
               - Pemrosesan Batch
               - Pencarian Tag (cari_by_tag) & Filter Kategori
               - Statistik Tag Terpopuler via collections.Counter
@@ -20,7 +20,7 @@ from typing import Union, Set, Optional
 from pathlib import Path
 
 from config import (
-    DEFAULT_YOLO_MODEL,
+    YOLO_MODEL_PATH,
     COUNTING_LINE_Y_RATIO,
     SAMPLES_DIR,
     EXPORTS_DIR,
@@ -29,7 +29,7 @@ from database import db_manager
 from pipeline import pipeline
 from vision_client import (
     VisionClient,
-    YOLOv8VisionClient,
+    YoloVisionClient,
     GeminiVisionClient,
     GPT4VisionClient,
     MockVisionClient,
@@ -55,7 +55,7 @@ logger = logging.getLogger("TrafficSystemMain")
 app_collection = PhotoCollection()
 app_moderator = ContentModerator()
 app_exporter = CollectionCSVExporter()
-app_service = ImageAnalysisService(strategy=YOLOv8VisionClient())
+app_service = ImageAnalysisService(strategy=YoloVisionClient())
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -380,7 +380,7 @@ def display_interactive_menu() -> None:
 
         elif choice == "9":
             print("\nPilih Engine Vision AI:")
-            print("1. YOLOv8 + EasyOCR (Local Computer Vision)")
+            print("1. YOLO26 + EasyOCR (Local Computer Vision)")
             print("2. Google Gemini Vision (Cloud Multimodal AI)")
             print("3. Mock Vision Engine (Offline Simulation)")
             print("4. OpenAI GPT-4o Vision (Cloud / Simulasi)")

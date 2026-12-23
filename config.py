@@ -45,8 +45,14 @@ ALLOW_MOCK_FALLBACK = True
 MOCK_GEMINI_IF_NO_KEY = True
 
 # Computer Vision & YOLO Configurations
-DEFAULT_YOLO_MODEL = BASE_DIR / "yolov8n.pt"
-DEFAULT_TRACKER = "bytetrack.yaml"
+def _resolve_model_path(raw_path: str) -> Path:
+    candidate = Path(raw_path.strip() or "yolo26n.pt")
+    return candidate if candidate.is_absolute() else (BASE_DIR / candidate)
+
+
+YOLO_MODEL_PATH = _resolve_model_path(os.getenv("YOLO_MODEL_PATH", "yolo26n.pt"))
+DEFAULT_YOLO_MODEL = YOLO_MODEL_PATH
+DEFAULT_TRACKER = os.getenv("TRACKER_CONFIG", "bytetrack.yaml").strip() or "bytetrack.yaml"
 CONFIDENCE_THRESHOLD = 0.35
 IOU_THRESHOLD = 0.45
 COUNTING_LINE_Y_RATIO = 0.65

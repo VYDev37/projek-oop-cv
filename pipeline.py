@@ -277,7 +277,7 @@ class TrafficMonitoringPipeline:
                         is_safe=not safety_result.violation_detected,
                         colors=["Abu-abu Aspal"],
                         ocr_text=plate_text,
-                        provider="YOLOv8 + Gemini Traffic Pipeline",
+                        provider="YOLO26 + Gemini Traffic Pipeline",
                         image_path=str(candidate.rider_crop_path) if candidate.rider_crop_path else "",
                         annotated_image_path=str(candidate.rider_crop_path) if candidate.rider_crop_path else "",
                     )

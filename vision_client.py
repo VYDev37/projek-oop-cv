@@ -1,6 +1,6 @@
 """
 Module: vision_client.py
-Deskripsi: Abstraksi dan implementasi Vision AI provider (YOLOv8, Gemini, GPT-4, Mock)
+Deskripsi: Abstraksi dan implementasi Vision AI provider (YOLO26, Gemini, GPT-4, Mock)
            serta Strategy Pattern via ImageAnalysisService.
 """
 
@@ -21,7 +21,7 @@ from config import (
     DEFAULT_GEMINI_MODEL,
     OPENAI_API_KEY,
     DEFAULT_GPT4_MODEL,
-    DEFAULT_YOLO_MODEL,
+    YOLO_MODEL_PATH,
     CONFIDENCE_THRESHOLD,
     IOU_THRESHOLD,
     VEHICLE_CLASSES,
@@ -80,7 +80,7 @@ class PhotoAnalysisResult(BaseModel):
     )
     provider: str = Field(
         default="Unknown",
-        description="Nama provider AI yang melakukan analisis (YOLOv8, Gemini, atau Mock).",
+        description="Nama provider AI yang melakukan analisis (YOLO26, Gemini, GPT-4o, atau Mock).",
     )
     image_path: Optional[str] = Field(
         default="",
@@ -384,24 +384,26 @@ class MockVisionClient(VisionClient):
         )
 
 
-# LOCAL COMPUTER VISION & YOLO ENGINE
-class YOLOv8VisionClient(VisionClient):
+# LOCAL COMPUTER VISION & YOLO26 ENGINE
+class YoloVisionClient(VisionClient):
     """
-    Subclass konkrit VisionClient berbasis Computer Vision lokal menggunakan YOLOv8 & EasyOCR.
+    Subclass konkrit VisionClient berbasis Computer Vision lokal menggunakan YOLO26 & EasyOCR.
     Mendeteksi kendaraan, orang/pengendara, mengevaluasi kepatuhan keselamatan (helm),
     membaca plat nomor kendaraan via OCR, dan menghasilkan citra beranotasi bounding box.
     """
 
     def __init__(
         self,
-        model_name: str = "yolov8n",
+        model_name: Optional[str] = None,
         model_path: Optional[Union[str, Path]] = None,
         conf_threshold: float = CONFIDENCE_THRESHOLD,
         iou_threshold: float = IOU_THRESHOLD,
         api_key: Optional[str] = "local_cv",
     ):
-        super().__init__(model_name=model_name, api_key=api_key)
-        self.model_path = Path(model_path) if model_path else DEFAULT_YOLO_MODEL
+        resolved_path = Path(model_path) if model_path else YOLO_MODEL_PATH
+        resolved_name = model_name or resolved_path.stem
+        super().__init__(model_name=resolved_name, api_key=api_key)
+        self.model_path = resolved_path
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.__model = None
@@ -409,17 +411,19 @@ class YOLOv8VisionClient(VisionClient):
 
     @property
     def model(self):
-        """Lazy load model YOLOv8."""
+        """Lazy load model YOLO26 (.pt atau .onnx)."""
         if self.__model is None:
             try:
                 from ultralytics import YOLO
-                if self.model_path.exists():
+                if self.model_path.suffix.lower() == ".onnx":
+                    self.__model = YOLO(str(self.model_path), task="detect")
+                elif self.model_path.exists():
                     self.__model = YOLO(str(self.model_path))
                 else:
-                    self.__model = YOLO("yolov8n.pt")
-                logger.info("Model YOLOv8 berhasil dimuat dari %s", self.model_path)
+                    self.__model = YOLO(self.model_path.name)
+                logger.info("Model YOLO26 berhasil dimuat dari %s", self.model_path)
             except Exception as e:
-                logger.warning("Gagal memuat model YOLOv8: %s. Mode fallback aktif.", e)
+                logger.warning("Gagal memuat model YOLO26: %s. Mode fallback aktif.", e)
                 self.__model = None
         return self.__model
 
@@ -440,7 +444,7 @@ class YOLOv8VisionClient(VisionClient):
         image_input: Union[str, Path, bytes, Image.Image],
         image_name: Optional[str] = None,
     ) -> PhotoAnalysisResult:
-        """Menjalankan deteksi objek lokal YOLOv8 dan OCR plat nomor pada citra."""
+        """Menjalankan deteksi objek lokal YOLO26 dan OCR plat nomor pada citra."""
         start_time = time.time()
         image_path_str = str(image_input) if isinstance(image_input, (str, Path)) else (image_name or "in_memory_image")
 
@@ -451,7 +455,7 @@ class YOLOv8VisionClient(VisionClient):
             raise VisionAPIException(
                 f"Dependensi Computer Vision belum terpasang ({ie}). "
                 "Jalankan: pip install opencv-python numpy ultralytics easyocr",
-                provider="YOLOv8VisionClient",
+                provider="YoloVisionClient",
                 status_code=500,
             )
 
@@ -461,7 +465,7 @@ class YOLOv8VisionClient(VisionClient):
         except Exception as e:
             raise VisionAPIException(
                 f"Gagal mengonversi input gambar ke OpenCV: {e}",
-                provider="YOLOv8VisionClient",
+                provider="YoloVisionClient",
             )
 
         boxes_out = []
@@ -483,6 +487,8 @@ class YOLOv8VisionClient(VisionClient):
                 persons = []
 
                 for r in results:
+                    if r.boxes is None or len(r.boxes) == 0:
+                        continue
                     for box in r.boxes:
                         cls_id = int(box.cls[0])
                         cls_name = r.names.get(cls_id, str(cls_id))
@@ -741,7 +747,7 @@ class YOLOv8VisionClient(VisionClient):
         elif not is_safe:
             kategori = "Pelanggaran Helm / Keselamatan"
             caption = (
-                f"Deteksi Computer Vision (YOLOv8): Ditemukan {len(detected_objects)} objek ({obj_summary}). "
+                f"Deteksi Computer Vision (YOLO26): Ditemukan {len(detected_objects)} objek ({obj_summary}). "
                 f"Peringatan: Ditemukan potensi pelanggaran aturan keselamatan berkendara (UU No. 22 Tahun 2009)! "
                 + (f"Plat nomor teridentifikasi: {ocr_plate_text}." if ocr_plate_text else "")
             )
@@ -749,7 +755,7 @@ class YOLOv8VisionClient(VisionClient):
         else:
             kategori = "Patuhi Aturan (Tertib Lalu Lintas)" if any(v in unique_objs for v in ["motorcycle", "car", "truck", "bus", "pengendara_motor"]) else "Umum"
             caption = (
-                f"Deteksi Computer Vision (YOLOv8): Berhasil mengenali {len(detected_objects)} objek ({obj_summary}). "
+                f"Deteksi Computer Vision (YOLO26): Berhasil mengenali {len(detected_objects)} objek ({obj_summary}). "
                 + (f"Plat nomor teridentifikasi: {ocr_plate_text}. Seluruh pengendara mematuhi aturan keselamatan." if ocr_plate_text else "Kondisi lalu lintas terpantau tertib.")
             )
             tags = unique_objs + ["tertib", "safe", "lalu_lintas", "computer_vision"]
@@ -785,12 +791,16 @@ class YOLOv8VisionClient(VisionClient):
             is_safe=is_safe,
             colors=colors,
             ocr_text=ocr_plate_text,
-            provider=f"YOLOv8 + EasyOCR ({self.model_name})",
+            provider=f"YOLO26 + EasyOCR ({self.model_name})",
             image_path=image_path_str,
             processing_time_ms=round(elapsed_ms, 2),
             annotated_image_path=str(annotated_path),
             boxes=boxes_out,
         )
+
+
+# Alias kompatibilitas mundur untuk kontrak eksternal lama
+YOLOv8VisionClient = YoloVisionClient
 
 
 class GPT4VisionClient(VisionClient):
@@ -1008,7 +1018,7 @@ class VisionClientFactory:
         "mock": MockVisionClient,
         "gemini": GeminiVisionClient,
         "gpt4": GPT4VisionClient,
-        "yolo": YOLOv8VisionClient,
+        "yolo": YoloVisionClient,
     }
 
     @classmethod

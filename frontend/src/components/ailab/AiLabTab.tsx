@@ -12,7 +12,7 @@ export function AiLabTab() {
           AI Lab: Batch Analysis & Komparasi Multi-Provider
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Uji pemrosesan batch koleksi foto dan bandingkan performa YOLOv8, Gemini Vision, OpenAI GPT-4o, serta Mock Engine secara berdampingan.
+          Uji pemrosesan batch koleksi foto dan bandingkan performa YOLO26, Gemini Vision, OpenAI GPT-4o, serta Mock Engine secara berdampingan.
         </p>
       </div>
 
