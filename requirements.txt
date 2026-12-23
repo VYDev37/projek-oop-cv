@@ -1,25 +1,25 @@
 # Dependensi Sistem AI Image Analysis & Tagging Otomatis [I2]
 # Modul Inti Rubrik [I2] (OOP, AI Vision, Data Model, & Testing)
-google-genai>=2.0.0
-pydantic>=2.10.0
-pillow>=10.0.0
-requests>=2.31.0
-python-dotenv>=1.0.0
-pandas>=2.2.0
-matplotlib>=3.8.0
-openpyxl>=3.1.0
-pytest>=8.0.0
+google-genai>=3.12.0
+pydantic>=2.14.4
+pillow>=13.0.0
+requests>=2.34.2
+python-dotenv>=1.2.4
+pandas>=3.1.2
+matplotlib>=3.11.2
+openpyxl>=3.1.5
+pytest>=9.2.0
 
 # Backend Web API (FastAPI)
-fastapi>=0.115.0
-uvicorn[standard]>=0.32.0
-python-multipart>=0.0.12
-httpx>=0.27.0
+fastapi>=0.168.4
+uvicorn[standard]>=0.58.0
+python-multipart>=0.0.37
+httpx>=0.29.0
 
 # Modul Ekstensi Computer Vision & Deep Learning (YOLOv8 & EasyOCR)
-numpy>=1.24.0
-opencv-python>=4.8.0
-torch>=2.0.0
-torchvision>=0.15.0
-ultralytics>=8.0.0
-easyocr>=1.7.0
+numpy>=2.5.5
+opencv-python>=5.1.0.95
+torch>=2.16.0
+torchvision>=0.29.2
+ultralytics>=8.4.254
+easyocr>=1.7.2
