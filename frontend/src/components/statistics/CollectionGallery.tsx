@@ -44,13 +44,13 @@ export function CollectionGallery() {
   }, [debouncedTag, selectedCategory, safetyFilter, fetchCollection]);
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <div className="space-y-4 rounded-xl border border-line bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">
+          <h3 className="text-base font-bold text-ink">
             Galeri Koleksi Foto & Audit Moderasi
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-muted">
             Menampilkan {photos.length} foto teranalisis (Iterator Pattern & ContentModerator)
           </p>
         </div>
@@ -59,7 +59,7 @@ export function CollectionGallery() {
           type="button"
           disabled={photos.length === 0}
           onClick={() => void exportCollectionCsv()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Download className="h-3.5 w-3.5" />
           Ekspor Koleksi ke CSV
@@ -68,22 +68,22 @@ export function CollectionGallery() {
 
       {/* Moderation Report Summary */}
       {moderationReport && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-              <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+              <ShieldCheck className="h-4 w-4 text-accent" />
               Laporan Moderasi:
             </span>
-            <span className="text-slate-600 dark:text-slate-300">
-              Total: <strong>{moderationReport.total_photos}</strong>
+            <span className="text-muted">
+              Total: <strong className="text-ink">{moderationReport.total_photos}</strong>
             </span>
             <StatusBadge label={`Safe: ${moderationReport.safe_count}`} variant="success" />
             <StatusBadge
               label={`Unsafe: ${moderationReport.unsafe_count}`}
               variant={moderationReport.unsafe_count > 0 ? 'danger' : 'neutral'}
             />
-            <span className="text-slate-600 dark:text-slate-300">
-              Kepatuhan: <strong>{moderationReport.safe_rate_percentage}%</strong>
+            <span className="text-muted">
+              Kepatuhan: <strong className="text-ink">{moderationReport.safe_rate_percentage}%</strong>
             </span>
           </div>
           <StatusBadge
@@ -96,20 +96,20 @@ export function CollectionGallery() {
       {/* Filters */}
       <div className="grid gap-3 md:grid-cols-12">
         <div className="relative md:col-span-5">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-muted" />
           <input
             type="text"
             value={searchTag}
             onChange={(e) => setSearchTag(e.target.value)}
             placeholder="Cari berdasarkan tag (misal: motorcycle, etle)..."
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-line bg-canvas py-2 pr-3 pl-9 text-xs text-ink focus:border-accent focus:outline-none"
           />
         </div>
 
         <select
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none md:col-span-4 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none md:col-span-4"
         >
           {CATEGORY_OPTIONS.map((cat) => (
             <option key={cat} value={cat}>
@@ -123,12 +123,13 @@ export function CollectionGallery() {
             <button
               key={opt.id}
               type="button"
+              aria-pressed={safetyFilter === opt.id}
               onClick={() => setSafetyFilter(opt.id)}
               className={cn(
                 'flex-1 rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors',
                 safetyFilter === opt.id
-                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300'
-                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  ? 'border-accent bg-accent text-on-accent'
+                  : 'border-line bg-card text-ink hover:bg-subtle'
               )}
             >
               {opt.label}
@@ -140,7 +141,7 @@ export function CollectionGallery() {
       {/* Popular Tags */}
       {popularTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
             <Tag className="h-3.5 w-3.5" />
             Tag Populer:
           </span>
@@ -149,7 +150,7 @@ export function CollectionGallery() {
               key={item.tag}
               type="button"
               onClick={() => setSearchTag(item.tag)}
-              className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+              className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:bg-accent hover:text-on-accent"
             >
               #{item.tag} ({item.count})
             </button>
@@ -158,7 +159,7 @@ export function CollectionGallery() {
             <button
               type="button"
               onClick={() => setSearchTag('')}
-              className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+              className="rounded-full bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted transition-colors hover:text-ink"
             >
               Reset filter
             </button>
@@ -168,7 +169,7 @@ export function CollectionGallery() {
 
       {/* Photo Grid */}
       {isLoading ? (
-        <div className="py-10 text-center text-xs text-slate-400">
+        <div className="py-10 text-center text-xs text-muted">
           Memuat galeri koleksi...
         </div>
       ) : photos.length > 0 ? (
@@ -183,13 +184,13 @@ export function CollectionGallery() {
                 animate="animate"
                 transition={{ ...TRANSITION_FAST, delay: Math.min(index * 0.03, 0.18) }}
                 whileHover={{ y: -2 }}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition-shadow duration-200 hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-950 dark:hover:border-blue-700/60"
+                className="overflow-hidden rounded-xl border border-line bg-canvas transition-shadow duration-200 hover:border-accent hover:shadow-md"
               >
                 {imgSrc && (
                   <img
                     src={imgSrc}
                     alt={photo.caption}
-                    className="h-44 w-full border-b border-slate-200 object-cover dark:border-slate-800"
+                    className="h-44 w-full border-b border-line object-cover"
                   />
                 )}
                 <div className="space-y-1.5 p-3.5 text-xs">
@@ -197,28 +198,24 @@ export function CollectionGallery() {
                     label={photo.is_safe ? 'TERTIB / SAFE' : 'PELANGGARAN / UNSAFE'}
                     variant={photo.is_safe ? 'success' : 'danger'}
                   />
-                  <p className="font-semibold text-slate-800 dark:text-slate-100">
-                    {photo.kategori}
-                  </p>
-                  <p className="text-slate-600 dark:text-slate-300">
+                  <p className="font-semibold text-ink">{photo.kategori}</p>
+                  <p className="text-muted">
                     <strong>Plat OCR:</strong>{' '}
-                    <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono dark:bg-slate-800">
+                    <code className="rounded bg-subtle px-1 py-0.5 font-mono text-ink">
                       {photo.ocr_text || '-'}
                     </code>
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-muted">
                     {photo.provider} • {photo.processing_time_ms ?? 0} ms
                   </p>
-                  <p className="line-clamp-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    {photo.caption}
-                  </p>
+                  <p className="line-clamp-2 text-[11px] text-muted">{photo.caption}</p>
                 </div>
               </motion.article>
             );
           })}
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-400 dark:border-slate-700">
+        <div className="rounded-xl border border-dashed border-line p-8 text-center text-xs text-muted">
           Belum ada foto dalam koleksi yang sesuai filter. Lakukan analisis citra di Tab Live
           Stream & Monitoring.
         </div>

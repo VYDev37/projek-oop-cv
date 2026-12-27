@@ -60,15 +60,15 @@ export function StaticInspectionView() {
   return (
     <div className="space-y-5">
       {/* Input Box */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-xl border border-line bg-card p-5">
         {sourceType === 'upload_photo' ? (
           <div className="grid gap-5 md:grid-cols-2">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition hover:border-blue-500 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-blue-500">
-              <UploadCloud className="mb-2 h-8 w-8 text-blue-600 dark:text-blue-400" />
-              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-canvas p-6 text-center transition-colors hover:border-accent hover:bg-accent-soft">
+              <UploadCloud className="mb-2 h-8 w-8 text-accent" />
+              <span className="text-sm font-semibold text-ink">
                 Pilih Berkas Foto Kendaraan / Pengendara
               </span>
-              <span className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <span className="mt-1 text-xs text-muted">
                 Format JPG, JPEG, atau PNG
               </span>
               <input
@@ -79,7 +79,7 @@ export function StaticInspectionView() {
               />
             </label>
 
-            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-canvas p-3">
               {previewUrl ? (
                 <img
                   src={previewUrl}
@@ -87,14 +87,14 @@ export function StaticInspectionView() {
                   className="max-h-64 rounded-lg object-contain"
                 />
               ) : (
-                <p className="text-xs text-slate-400">Pratinjau foto akan muncul di sini</p>
+                <p className="text-xs text-muted">Pratinjau foto akan muncul di sini</p>
               )}
             </div>
           </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-3">
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-slate-800">
+              <div className="overflow-hidden rounded-xl border border-line bg-canvas">
                 <video
                   ref={videoRef}
                   playsInline
@@ -103,14 +103,14 @@ export function StaticInspectionView() {
                 />
               </div>
               {cameraError && (
-                <p className="text-xs text-rose-600 dark:text-rose-400">{cameraError}</p>
+                <p className="text-xs text-danger">{cameraError}</p>
               )}
               <div className="flex flex-wrap gap-2">
                 {!isActive ? (
                   <button
                     type="button"
                     onClick={() => void startCamera()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700"
+                    className="inline-flex items-center gap-2 rounded-lg border border-line bg-card px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
                   >
                     <Camera className="h-3.5 w-3.5" />
                     Aktifkan Kamera
@@ -120,7 +120,7 @@ export function StaticInspectionView() {
                     <button
                       type="button"
                       onClick={() => void handleCapturePhoto()}
-                      className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      className="inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover"
                     >
                       <Camera className="h-3.5 w-3.5" />
                       Ambil Jepretan
@@ -128,7 +128,7 @@ export function StaticInspectionView() {
                     <button
                       type="button"
                       onClick={stopCamera}
-                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="rounded-lg border border-line bg-card px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-subtle"
                     >
                       Matikan Kamera
                     </button>
@@ -137,7 +137,7 @@ export function StaticInspectionView() {
               </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-canvas p-3">
               {previewUrl ? (
                 <img
                   src={previewUrl}
@@ -145,7 +145,7 @@ export function StaticInspectionView() {
                   className="max-h-64 rounded-lg object-contain"
                 />
               ) : (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   Ambil foto dari kamera untuk memulai inspeksi
                 </p>
               )}
@@ -153,15 +153,15 @@ export function StaticInspectionView() {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            Engine aktif: <strong className="text-slate-700 dark:text-slate-200">{activeStrategyClass}</strong>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <span className="text-xs text-muted">
+            Engine aktif: <strong className="text-ink">{activeStrategyClass}</strong>
           </span>
           <button
             type="button"
             disabled={!selectedFile || isInspecting}
             onClick={() => void handleRunInspection()}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-on-accent shadow-xs transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isInspecting ? (
               <>
@@ -181,7 +181,7 @@ export function StaticInspectionView() {
       {/* Inspection Result */}
       {inspectionResult && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <div className="rounded-xl border border-good-line bg-good-soft px-4 py-3 text-xs text-good">
             <strong>Inspeksi Selesai ({inspectionResult.summary.analysis_mode})!</strong>{' '}
             Terdeteksi {inspectionResult.summary.total_vehicles} kendaraan,{' '}
             {inspectionResult.summary.total_violations} pelanggaran. Hasil otomatis disimpan ke
@@ -189,8 +189,8 @@ export function StaticInspectionView() {
           </div>
 
           {inspectionResult.summary.scene_summary && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
-              <Brain className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-line bg-accent-soft px-4 py-3 text-xs text-ink">
+              <Brain className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <div>
                 <strong>Ringkasan Adegan Gemini (Full-Image):</strong>{' '}
                 {inspectionResult.summary.scene_summary}
@@ -199,29 +199,29 @@ export function StaticInspectionView() {
           )}
 
           {inspectionResult.oop_warning && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="rounded-xl border border-caution-line bg-caution-soft px-4 py-3 text-xs text-caution">
               Catatan integrasi OOP: {inspectionResult.oop_warning}
             </div>
           )}
 
           <div className="grid gap-5 lg:grid-cols-12">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="rounded-xl border border-line bg-card p-4 lg:col-span-7">
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
                 Hasil Deteksi & Anotasi Bounding Box
               </h3>
               {inspectionResult.annotated_image_url ? (
                 <img
                   src={inspectionResult.annotated_image_url}
                   alt="Hasil deteksi teranotasi"
-                  className="w-full rounded-lg border border-slate-200 object-contain dark:border-slate-800"
+                  className="w-full rounded-lg border border-line object-contain"
                 />
               ) : (
-                <p className="text-xs text-slate-400">Gambar teranotasi tidak tersedia.</p>
+                <p className="text-xs text-muted">Gambar teranotasi tidak tersedia.</p>
               )}
             </div>
 
             <div className="space-y-3 lg:col-span-5">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              <h3 className="text-sm font-bold text-ink">
                 Hasil Investigasi Tiap Kendaraan
               </h3>
 
@@ -234,8 +234,8 @@ export function StaticInspectionView() {
                       className={cn(
                         'rounded-xl border p-4 text-xs shadow-xs',
                         isViol
-                          ? 'border-rose-200 bg-rose-50/80 dark:border-rose-900/60 dark:bg-rose-950/30'
-                          : 'border-emerald-200 bg-emerald-50/80 dark:border-emerald-900/60 dark:bg-emerald-950/30'
+                          ? 'border-danger-line bg-danger-soft'
+                          : 'border-good-line bg-good-soft'
                       )}
                     >
                       <div className="mb-2 flex items-center justify-between gap-2">
@@ -243,11 +243,11 @@ export function StaticInspectionView() {
                           label={isViol ? 'TILANG ELEKTRONIK' : 'PATUH ATURAN'}
                           variant={isViol ? 'danger' : 'success'}
                         />
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="text-[11px] text-muted">
                           ID #{item.track_id} • {item.analysis_source}
                         </span>
                       </div>
-                      <dl className="space-y-1 text-slate-700 dark:text-slate-200">
+                      <dl className="space-y-1 text-ink">
                         {item.rider_role_description && (
                           <div>
                             <dt className="inline font-semibold">Posisi/Ciri: </dt>
@@ -261,7 +261,7 @@ export function StaticInspectionView() {
                         <div>
                           <dt className="inline font-semibold">Plat Nomor (OCR/AI): </dt>
                           <dd className="inline">
-                            <code className="rounded bg-slate-900/10 px-1.5 py-0.5 font-mono dark:bg-white/10">
+                            <code className="rounded bg-card/70 px-1.5 py-0.5 font-mono">
                               {item.license_plate}
                             </code>
                           </dd>
@@ -277,12 +277,12 @@ export function StaticInspectionView() {
                           </dd>
                         </div>
                         {item.violation_reasons.length > 0 && (
-                          <div className="text-rose-700 dark:text-rose-300">
+                          <div className="text-danger">
                             <dt className="inline font-semibold">Alasan: </dt>
                             <dd className="inline">{item.violation_reasons.join('; ')}</dd>
                           </div>
                         )}
-                        <div className="pt-1 text-slate-500 dark:text-slate-400">
+                        <div className="pt-1 text-muted">
                           <dt className="inline font-semibold">Catatan: </dt>
                           <dd className="inline">{item.officer_notes}</dd>
                         </div>
@@ -292,7 +292,7 @@ export function StaticInspectionView() {
                 })
               ) : (
                 <div className="space-y-3">
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                  <div className="rounded-xl border border-caution-line bg-caution-soft p-4 text-xs text-caution">
                     Tidak ada kendaraan terdeteksi oleh YOLO (confidence ≥{' '}
                     {confThreshold.toFixed(2)}) maupun Gemini Full-Image. Turunkan slider{' '}
                     <strong>YOLO Confidence</strong> di panel kiri ke 0.20–0.25 bila perlu.
@@ -303,8 +303,8 @@ export function StaticInspectionView() {
                       className={cn(
                         'rounded-xl border p-4 text-xs',
                         inspectionResult.oop_result.is_safe
-                          ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/30'
-                          : 'border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/30'
+                          ? 'border-good-line bg-good-soft'
+                          : 'border-danger-line bg-danger-soft'
                       )}
                     >
                       <StatusBadge
@@ -316,7 +316,7 @@ export function StaticInspectionView() {
                         variant={inspectionResult.oop_result.is_safe ? 'success' : 'danger'}
                         className="mb-2"
                       />
-                      <div className="space-y-1 text-slate-700 dark:text-slate-200">
+                      <div className="space-y-1 text-ink">
                         <p>
                           <strong>Engine Analisis:</strong> {inspectionResult.oop_result.provider}
                         </p>

@@ -10,17 +10,17 @@ export function DocumentsTab() {
 
   return (
     <section className="space-y-5">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-50">
+      <div className="rounded-xl border border-line bg-card p-5">
+        <h2 className="text-base font-bold text-ink">
           Verifikasi Dokumen Berkendara & Cross-Check Nopol Kamera
         </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-muted">
           Mengekstrak data dari dokumen resmi (SIM/STNK) dan membandingkan kecocokan nomor polisi dengan tangkapan kamera.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+        <div className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
           {error}
         </div>
       )}
@@ -46,7 +46,7 @@ export function DocumentsTab() {
                 initial="initial"
                 animate="animate"
                 exit="exit"
-                className="flex h-full min-h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs text-slate-400 dark:border-slate-700 dark:bg-slate-900"
+                className="flex h-full min-h-64 items-center justify-center rounded-xl border border-dashed border-line bg-card p-6 text-center text-xs text-muted"
               >
                 Pilih sampel atau unggah dokumen di sebelah kiri, lalu klik &ldquo;Verifikasi Keabsahan Dokumen&rdquo;.
               </motion.div>

@@ -32,15 +32,16 @@ describe('Motion UI Components', () => {
   it('renders MetricCard inside MotionConfig with preserved light/dark left accent border', () => {
     const { container } = render(
       <MotionConfig reducedMotion="user">
-        <MetricCard label="Total Kendaraan" value={42} accent="blue" />
+        <MetricCard label="Total Kendaraan" value={42} accent="leaf" />
       </MotionConfig>
     );
 
     expect(screen.getByText('Total Kendaraan')).toBeTruthy();
     expect(screen.getByText('42')).toBeTruthy();
     const card = container.firstElementChild as HTMLElement;
-    expect(card.className).toContain('border-l-blue-500');
-    expect(card.className).toContain('dark:border-l-blue-400');
+    expect(card.className).toContain('border-l-accent');
+    expect(card.className).toContain('border-y-line');
+    expect(card.className).toContain('border-r-line');
     expect(card.className).not.toContain('dark:border-slate-800');
   });
 

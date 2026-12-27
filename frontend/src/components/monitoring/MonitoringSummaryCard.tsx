@@ -25,28 +25,28 @@ export function MonitoringSummaryCard() {
         label="Total Kendaraan"
         value={totalVehicles}
         icon={<Car className="h-4 w-4" />}
-        accent="blue"
+        accent="leaf"
       />
       <MetricCard
         label="Total Pelanggaran"
         value={totalViolations}
         icon={<AlertTriangle className="h-4 w-4" />}
-        accent="rose"
+        accent="leaf"
       />
       <MetricCard
         label="Kepatuhan Helm"
         value={`${complianceRate}%`}
         icon={<ShieldCheck className="h-4 w-4" />}
-        accent="emerald"
+        accent="leaf"
       />
       <MetricCard
         label="Koleksi Foto"
         value={collectionCount}
         icon={<FolderCheck className="h-4 w-4" />}
-        accent="amber"
+        accent="leaf"
         subtext="Teranalisis di sesi ini"
       />
-      <div className="col-span-2 hidden items-center gap-2 text-xs text-slate-500 sm:col-span-4 dark:text-slate-400">
+      <div className="col-span-2 hidden items-center gap-2 text-xs text-muted sm:col-span-4">
         <Activity className="h-3.5 w-3.5" />
         <span>Metrik sinkron dengan SQLite & pipeline real-time</span>
       </div>
