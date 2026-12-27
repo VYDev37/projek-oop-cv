@@ -5,6 +5,7 @@ import { TabLoadingFallback } from './components/common/TabLoadingFallback';
 import { Header, type AppTabId } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { MonitoringTab } from './components/monitoring/MonitoringTab';
+import { ChatWidget } from './components/chat/ChatWidget';
 import { useTheme } from './hooks/useTheme';
 import { tabContentVariants } from './lib/motion';
 import { useCollectionStore, useConfigStore } from './store';
@@ -88,6 +89,10 @@ export function App() {
           </main>
         </div>
       </div>
+
+      <ErrorBoundary fallbackTitle="Gagal memuat asisten chat">
+        <ChatWidget />
+      </ErrorBoundary>
     </MotionConfig>
   );
 }

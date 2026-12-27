@@ -263,3 +263,60 @@ def test_compare_providers_endpoint():
     assert "provider_b" in body
     assert "shared_tags" in body
     assert "tag_agreement_rate" in body
+
+
+def test_config_persists_api_keys_to_env_and_returns_masked_preview(monkeypatch, tmp_path):
+    temp_env = tmp_path / ".env"
+    monkeypatch.setattr(api_module, "ENV_FILE_PATH", temp_env)
+
+    orig_gemini_key = api_module.gemini_client.api_key
+    orig_gemini_client = api_module.gemini_client.client
+    orig_gemini_model = api_module.gemini_client.model_name
+    orig_openai_key = api_module.state.openai_api_key
+
+    try:
+        resp = client.put(
+            "/api/config",
+            json={
+                "gemini_api_key": "demo-gemini-key-1234ABCD",
+                "openai_api_key": "demo-openai-key-9988WXYZ",
+                "gemini_model": "gemini-3.6-flash",
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["gemini_connected"] is True
+        assert body["openai_connected"] is True
+        assert body["gemini_key_preview"] == "demo••••ABCD"
+        assert body["openai_key_preview"] == "demo••••WXYZ"
+
+        env_text = temp_env.read_text(encoding="utf-8")
+        assert "GEMINI_API_KEY=demo-gemini-key-1234ABCD" in env_text
+        assert "OPENAI_API_KEY=demo-openai-key-9988WXYZ" in env_text
+        assert "GEMINI_MODEL=gemini-3.6-flash" in env_text
+
+        # Tolak newline injection pada konfigurasi .env
+        bad_resp = client.put(
+            "/api/config",
+            json={"gemini_api_key": "demo-key\nMALICIOUS=1"},
+        )
+        assert bad_resp.status_code == 400
+    finally:
+        api_module.gemini_client.api_key = orig_gemini_key
+        api_module.gemini_client.client = orig_gemini_client
+        api_module.gemini_client.model_name = orig_gemini_model
+        api_module.state.openai_api_key = orig_openai_key
+
+
+def test_chat_endpoint_rate_limit(monkeypatch):
+    monkeypatch.setattr(api_module, "CHAT_RATE_LIMIT_MAX", 2)
+    api_module.state.chat_rate_buckets.clear()
+    try:
+        r1 = client.post("/api/chat", json={"message": "Resep nasi goreng", "history": []})
+        r2 = client.post("/api/chat", json={"message": "Resep nasi goreng", "history": []})
+        r3 = client.post("/api/chat", json={"message": "Resep nasi goreng", "history": []})
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        assert r3.status_code == 429
+    finally:
+        api_module.state.chat_rate_buckets.clear()

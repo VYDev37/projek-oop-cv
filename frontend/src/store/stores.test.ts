@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  useChatStore,
   useCollectionStore,
   useConfigStore,
   useMonitoringStore,
@@ -109,5 +110,32 @@ describe('Zustand Stores', () => {
 
     await useCollectionStore.getState().fetchCollection('etle', 'Semua Kategori');
     expect(useCollectionStore.getState().popularTags[0]?.tag).toBe('etle');
+  });
+
+  it('sends and clears messages in useChatStore with subscribeWithSelector', async () => {
+    useChatStore.getState().clearMessages();
+    const listener = vi.fn();
+    const unsub = useChatStore.subscribe((s) => s.messages.length, listener);
+
+    mockFetchOnce({
+      reply: 'Pasal 291 UU LLAJ mengatur kewajiban helm SNI.',
+      provider: 'Gemini',
+      model: 'gemini-3.1-flash-lite',
+      grounded_with_search: true,
+      guardrail_blocked: false,
+      sources: [{ title: 'UU LLAJ', uri: 'https://example.go.id', source_type: 'web' }],
+      context_used: ['kb:helm_sni'],
+      notice: null,
+    });
+
+    await useChatStore.getState().sendMessage('Apa aturan helm SNI?');
+
+    expect(useChatStore.getState().messages).toHaveLength(2);
+    expect(useChatStore.getState().messages[1]?.provider).toBe('Gemini');
+    expect(listener).toHaveBeenCalled();
+
+    useChatStore.getState().clearMessages();
+    expect(useChatStore.getState().messages).toHaveLength(0);
+    unsub();
   });
 });

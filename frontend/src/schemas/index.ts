@@ -4,3 +4,4 @@ export * from './violation.schema';
 export * from './document.schema';
 export * from './collection.schema';
 export * from './aiLab.schema';
+export * from './chat.schema';
