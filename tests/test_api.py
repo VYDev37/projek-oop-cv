@@ -320,3 +320,79 @@ def test_chat_endpoint_rate_limit(monkeypatch):
         assert r3.status_code == 429
     finally:
         api_module.state.chat_rate_buckets.clear()
+
+
+def test_stream_register_url_ssrf_and_masking(monkeypatch):
+    # Blokir skema non-rtsp/http dan alamat loopback/metadata
+    for bad_url in (
+        "file:///etc/passwd",
+        "http://127.0.0.1:8000/stream",
+        "http://169.254.169.254/latest/meta-data",
+    ):
+        resp = client.post("/api/stream/register-url", json={"url": bad_url})
+        assert resp.status_code == 400
+
+    # Stub DNS resolution untuk URL publik valid + kredensial
+    monkeypatch.setattr(
+        api_module.socket,
+        "getaddrinfo",
+        lambda host, port: [(2, 1, 6, "", ("93.184.216.34", 0))],
+    )
+    ok_resp = client.post(
+        "/api/stream/register-url",
+        json={"url": "rtsp://admin:rahasia123@cam.example.com:554/live"},
+    )
+    assert ok_resp.status_code == 200
+    body = ok_resp.json()
+    assert body["stream_id"]
+    assert "rahasia123" not in body["masked_url"]
+    assert body["masked_url"] == "rtsp://admin:••••@cam.example.com:554/live"
+
+
+def test_stream_control_and_snapshot_scan(monkeypatch):
+    # Pause & Resume
+    p_resp = client.post("/api/stream/control", json={"action": "pause"})
+    assert p_resp.status_code == 200
+    assert p_resp.json()["stream_paused"] is True
+
+    r_resp = client.post("/api/stream/control", json={"action": "resume"})
+    assert r_resp.status_code == 200
+    assert r_resp.json()["stream_paused"] is False
+
+    # Snapshot scan tanpa frame aktif -> 400
+    with api_module.state.frame_lock:
+        api_module.state.last_raw_frame = None
+    empty_snap = client.post("/api/stream/snapshot-scan")
+    assert empty_snap.status_code == 400
+
+    # Snapshot scan dengan frame aktif -> 200
+    import numpy as np
+
+    client.put("/api/config", json={"vision_strategy": "mock"})
+    monkeypatch.setattr(
+        api_module.pipeline,
+        "process_static_image",
+        lambda img: (
+            img.copy(),
+            [],
+            {
+                "total_vehicles": 1,
+                "total_violations": 0,
+                "compliance_rate": 100.0,
+                "analysis_mode": "Mock",
+                "scene_summary": "Snapshot aman",
+            },
+        ),
+    )
+    with api_module.state.frame_lock:
+        api_module.state.last_raw_frame = np.zeros((90, 120, 3), dtype=np.uint8)
+
+    try:
+        snap_resp = client.post("/api/stream/snapshot-scan")
+        assert snap_resp.status_code == 200
+        snap_body = snap_resp.json()
+        assert snap_body["summary"]["total_vehicles"] == 1
+        assert snap_body["summary"]["scene_summary"] == "Snapshot aman"
+    finally:
+        with api_module.state.frame_lock:
+            api_module.state.last_raw_frame = None

@@ -1,4 +1,4 @@
-import { Camera, Film, ImagePlus, Upload, Video } from 'lucide-react';
+import { Camera, Film, ImagePlus, Radio, Upload, Video } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import type { MonitoringSourceType } from '../../store';
 
@@ -14,6 +14,7 @@ const SOURCES: Array<{
 }> = [
   { id: 'demo_video', label: 'Demo Video Sampel', icon: Film },
   { id: 'upload_video', label: 'Unggah Berkas Video', icon: Upload },
+  { id: 'stream_url', label: 'Stream URL / CCTV', icon: Radio },
   { id: 'webcam_live', label: 'Webcam / Kamera (Live)', icon: Video },
   { id: 'upload_photo', label: 'Unggah Foto (Gambar)', icon: ImagePlus },
   { id: 'camera_photo', label: 'Ambil Foto Langsung', icon: Camera },

@@ -10,16 +10,19 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import ipaddress
 import json
 import logging
 import os
 import re
+import socket
 import threading
 import time
 from collections import OrderedDict, deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Set
+from urllib.parse import urlparse
 from uuid import uuid4
 
 import cv2
@@ -76,6 +79,9 @@ CORS_ORIGINS = [
 MAX_IMAGE_UPLOAD_BYTES = int(float(os.getenv("MAX_IMAGE_UPLOAD_MB", "10")) * 1024 * 1024)
 MAX_VIDEO_UPLOAD_BYTES = int(float(os.getenv("MAX_VIDEO_UPLOAD_MB", "100")) * 1024 * 1024)
 MAX_RETAINED_VIDEOS = max(1, int(os.getenv("MAX_RETAINED_VIDEOS", "5")))
+MAX_REGISTERED_STREAMS = 10
+ALLOW_PRIVATE_STREAM_URLS = os.getenv("ALLOW_PRIVATE_STREAM_URLS", "false").lower() == "true"
+ALLOWED_STREAM_SCHEMES: Set[str] = {"rtsp", "rtsps", "http", "https"}
 MAX_BATCH_FILES = 20
 CHAT_RATE_LIMIT_MAX = 20
 CHAT_RATE_LIMIT_WINDOW_SEC = 60.0
@@ -96,11 +102,16 @@ class AppState:
         self.openai_api_key: str = OPENAI_API_KEY
         self.line_ratio: float = float(COUNTING_LINE_Y_RATIO)
         self.uploaded_videos: "OrderedDict[str, Path]" = OrderedDict()
+        self.registered_streams: "OrderedDict[str, str]" = OrderedDict()
         self.batch_uploads: List[Path] = []
         self.last_fps: float = 0.0
+        self.stream_paused: bool = False
+        self.last_raw_frame: Optional[np.ndarray] = None
         self.inference_lock = threading.Lock()
         self.collection_lock = threading.Lock()
         self.videos_lock = threading.Lock()
+        self.streams_lock = threading.Lock()
+        self.frame_lock = threading.Lock()
         self.chat_rate_lock = threading.Lock()
         self.chat_rate_buckets: Dict[str, deque] = {}
 
@@ -416,6 +427,11 @@ def reset_system() -> Dict[str, Any]:
         pipeline.detector.reset_counters()
         pipeline.recent_alerts.clear()
         state.last_fps = 0.0
+        state.stream_paused = False
+    with state.frame_lock:
+        state.last_raw_frame = None
+    with state.streams_lock:
+        state.registered_streams.clear()
     with state.collection_lock:
         state.collection.clear()
     with state.videos_lock:
@@ -637,13 +653,130 @@ async def upload_video(file: UploadFile = File(...)) -> Dict[str, Any]:
     return {"video_id": video_id, "filename": file.filename or dest_path.name}
 
 
-def _read_and_process_frame(cap: cv2.VideoCapture, line_ratio: float) -> Optional[bytes]:
+def _mask_stream_url(raw_url: str) -> str:
+    """Menyamarkan kredensial (jika ada) pada URL stream sebelum ditampilkan ke UI."""
+    parsed = urlparse(raw_url)
+    host = parsed.hostname or ""
+    port_part = f":{parsed.port}" if parsed.port else ""
+    auth_part = ""
+    if parsed.username:
+        auth_part = f"{parsed.username}:••••@" if parsed.password else f"{parsed.username}@"
+    path_part = parsed.path or ""
+    query_part = f"?{parsed.query}" if parsed.query else ""
+    return f"{parsed.scheme}://{auth_part}{host}{port_part}{path_part}{query_part}"
+
+
+def _validate_stream_url(raw_url: str) -> str:
+    """Memvalidasi URL stream RTSP/HTTP(S) dengan proteksi anti-SSRF."""
+    cleaned = raw_url.strip()
+    if not cleaned or len(cleaned) > 500:
+        raise HTTPException(status_code=400, detail="URL stream tidak valid (maks 500 karakter).")
+    if any(ch in cleaned for ch in ("\r", "\n", " ", "\t")):
+        raise HTTPException(status_code=400, detail="URL stream tidak boleh mengandung spasi atau baris baru.")
+
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() not in ALLOWED_STREAM_SCHEMES or not parsed.hostname:
+        raise HTTPException(
+            status_code=400,
+            detail="Skema URL harus rtsp://, rtsps://, http://, atau https:// dengan host yang valid.",
+        )
+
+    try:
+        addr_infos = socket.getaddrinfo(parsed.hostname, None)
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=400, detail="Hostname URL stream tidak dapat di-resolve.") from exc
+
+    for info in addr_infos:
+        ip_str = str(info[4][0]).split("%")[0]
+        try:
+            ip_obj = ipaddress.ip_address(ip_str)
+        except ValueError:
+            continue
+        if (
+            ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_unspecified
+            or ip_obj.is_reserved
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="URL stream ke alamat lokal atau metadata tidak diizinkan.",
+            )
+        if ip_obj.is_private and not ALLOW_PRIVATE_STREAM_URLS:
+            raise HTTPException(
+                status_code=400,
+                detail="URL stream ke jaringan privat tidak diizinkan (aktifkan ALLOW_PRIVATE_STREAM_URLS jika diperlukan).",
+            )
+
+    return cleaned
+
+
+class RegisterStreamUrlRequest(BaseModel):
+    url: str = Field(..., min_length=7, max_length=500)
+
+
+class StreamControlRequest(BaseModel):
+    action: Literal["pause", "resume"]
+
+
+@app.post("/api/stream/register-url")
+def register_stream_url(payload: RegisterStreamUrlRequest) -> Dict[str, Any]:
+    clean_url = _validate_stream_url(payload.url)
+    stream_id = uuid4().hex[:10]
+    with state.streams_lock:
+        state.registered_streams[stream_id] = clean_url
+        while len(state.registered_streams) > MAX_REGISTERED_STREAMS:
+            state.registered_streams.popitem(last=False)
+    return {
+        "stream_id": stream_id,
+        "masked_url": _mask_stream_url(clean_url),
+    }
+
+
+@app.post("/api/stream/control")
+def control_stream(payload: StreamControlRequest) -> Dict[str, Any]:
+    state.stream_paused = payload.action == "pause"
+    return {"stream_paused": state.stream_paused}
+
+
+@app.post("/api/stream/snapshot-scan")
+async def scan_stream_snapshot() -> Dict[str, Any]:
+    with state.frame_lock:
+        frame_copy = None if state.last_raw_frame is None else state.last_raw_frame.copy()
+
+    if frame_copy is None:
+        raise HTTPException(status_code=400, detail="Belum ada frame stream aktif untuk di-scan.")
+
+    ok, buffer = cv2.imencode(".jpg", frame_copy, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    if not ok:
+        raise HTTPException(status_code=500, detail="Gagal mengenkode frame snapshot.")
+
+    raw_bytes = buffer.tobytes()
+    filename = f"snapshot_{int(time.time() * 1000)}.jpg"
+    try:
+        return await asyncio.to_thread(_run_static_inspection, raw_bytes, filename)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _read_and_process_frame(
+    cap: cv2.VideoCapture,
+    line_ratio: float,
+    *,
+    is_live_url: bool = False,
+) -> Optional[bytes]:
     ret, frame = cap.read()
     if not ret:
+        if is_live_url:
+            return b""
         cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
         ret, frame = cap.read()
         if not ret:
             return None
+
+    with state.frame_lock:
+        state.last_raw_frame = frame.copy()
 
     with state.inference_lock:
         annotated_frame, _, _ = pipeline.process_frame(frame, line_ratio=line_ratio)
@@ -657,53 +790,80 @@ def _read_and_process_frame(cap: cv2.VideoCapture, line_ratio: float) -> Optiona
 @app.get("/api/stream/video")
 async def stream_video(
     request: Request,
-    source: Literal["demo", "uploaded"] = Query("demo"),
+    source: Literal["demo", "uploaded", "url"] = Query("demo"),
     video_id: Optional[str] = Query(None),
+    stream_id: Optional[str] = Query(None),
     line_ratio: Optional[float] = Query(None, ge=0.3, le=0.9),
 ) -> StreamingResponse:
+    is_live_url = False
     if source == "demo":
         target_path = SAMPLES_DIR / "sample_traffic.mp4"
         if not target_path.exists():
             raise HTTPException(status_code=404, detail="Sampel video demo tidak ditemukan.")
-    else:
+        capture_target = str(target_path)
+    elif source == "uploaded":
         with state.videos_lock:
             target_path = state.uploaded_videos.get(video_id) if video_id else None
         if target_path is None:
             raise HTTPException(status_code=404, detail="Video unggahan tidak ditemukan.")
         if not target_path.exists():
             raise HTTPException(status_code=404, detail="Berkas video unggahan sudah tidak ada.")
+        capture_target = str(target_path)
+    else:
+        with state.streams_lock:
+            url_target = state.registered_streams.get(stream_id) if stream_id else None
+        if not url_target:
+            raise HTTPException(status_code=404, detail="URL stream tidak ditemukan atau sudah kedaluwarsa.")
+        capture_target = url_target
+        is_live_url = True
 
     active_line_ratio = float(line_ratio if line_ratio is not None else state.line_ratio)
+    state.stream_paused = False
 
     async def frame_generator():
-        cap = await asyncio.to_thread(cv2.VideoCapture, str(target_path))
+        cap = await asyncio.to_thread(cv2.VideoCapture, capture_target)
         if not cap.isOpened():
             await asyncio.to_thread(cap.release)
             return
 
         fps_timer = time.time()
         frame_count = 0
+        consecutive_empty = 0
         try:
             while cap.isOpened():
                 if await request.is_disconnected():
                     break
 
+                if state.stream_paused:
+                    await asyncio.sleep(0.15)
+                    continue
+
                 jpg_bytes = await asyncio.to_thread(
-                    _read_and_process_frame, cap, active_line_ratio
+                    _read_and_process_frame,
+                    cap,
+                    active_line_ratio,
+                    is_live_url=is_live_url,
                 )
                 if jpg_bytes is None:
                     break
+                if jpg_bytes == b"":
+                    if is_live_url:
+                        consecutive_empty += 1
+                        if consecutive_empty >= 3:
+                            break
+                        await asyncio.sleep(0.15)
+                    continue
 
+                consecutive_empty = 0
                 frame_count += 1
                 elapsed = time.time() - fps_timer
                 if elapsed > 0:
                     state.last_fps = frame_count / elapsed
 
-                if jpg_bytes:
-                    yield (
-                        b"--frame\r\n"
-                        b"Content-Type: image/jpeg\r\n\r\n" + jpg_bytes + b"\r\n"
-                    )
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n" + jpg_bytes + b"\r\n"
+                )
 
                 await asyncio.sleep(0.03)
         finally:
@@ -720,6 +880,9 @@ def _process_webcam_frame_sync(raw_bytes: bytes, line_ratio: float) -> Dict[str,
     frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
     if frame is None:
         raise ValueError("Frame tidak valid.")
+
+    with state.frame_lock:
+        state.last_raw_frame = frame.copy()
 
     t0 = time.time()
     with state.inference_lock:
@@ -777,6 +940,9 @@ async def stream_alerts(request: Request) -> StreamingResponse:
             payload = {
                 "fps": round(state.last_fps, 1),
                 "total_counted": int(pipeline.detector.total_counted),
+                "ai_queue_size": pipeline.get_active_task_count(),
+                "stream_paused": state.stream_paused,
+                "vehicle_counts": {str(k): int(v) for k, v in pipeline.detector.vehicle_counts.items()},
                 "alerts": [_serialize_alert(a) for a in list(pipeline.recent_alerts)[:6]],
             }
             yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"

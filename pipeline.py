@@ -359,6 +359,10 @@ class TrafficMonitoringPipeline:
 
         return annotated_frame, self.recent_alerts, metadata
 
+    def get_active_task_count(self) -> int:
+        """Mengembalikan jumlah tugas AI worker yang sedang berjalan."""
+        return len(self.__active_tasks)
+
     def verify_document(
         self,
         document_image: Any,

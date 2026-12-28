@@ -61,10 +61,47 @@ describe('Zustand Stores', () => {
     useMonitoringStore.getState().pushLiveAlerts({
       fps: 24.5,
       total_counted: 10,
+      ai_queue_size: 2,
+      stream_paused: false,
+      vehicle_counts: { motorcycle: 6, car: 4 },
       alerts: [],
     });
     expect(useMonitoringStore.getState().fps).toBe(24.5);
     expect(useMonitoringStore.getState().totalCounted).toBe(10);
+    expect(useMonitoringStore.getState().aiQueueSize).toBe(2);
+    expect(useMonitoringStore.getState().vehicleCounts.motorcycle).toBe(6);
+  });
+
+  it('registers stream URL, toggles pause, and scans snapshot in useMonitoringStore', async () => {
+    mockFetchOnce({
+      stream_id: 'strm123',
+      masked_url: 'rtsp://cam.example.com/live',
+    });
+    const ok = await useMonitoringStore
+      .getState()
+      .registerStreamUrl('rtsp://cam.example.com/live');
+    expect(ok).toBe(true);
+    expect(useMonitoringStore.getState().registeredStreamId).toBe('strm123');
+
+    mockFetchOnce({ stream_paused: true });
+    await useMonitoringStore.getState().togglePause();
+    expect(useMonitoringStore.getState().isPaused).toBe(true);
+
+    mockFetchOnce({
+      annotated_image_url: '/media/annotated/snap_1.jpg',
+      inspections: [],
+      summary: {
+        total_vehicles: 2,
+        total_violations: 1,
+        compliance_rate: 50,
+        analysis_mode: 'YOLO + Gemini',
+        scene_summary: '1 pelanggaran helm',
+      },
+      oop_result: null,
+      oop_warning: null,
+    });
+    await useMonitoringStore.getState().scanCurrentSnapshot();
+    expect(useMonitoringStore.getState().snapshotResult?.summary.total_violations).toBe(1);
   });
 
   it('fetches violations and selects first record in useViolationsStore', async () => {

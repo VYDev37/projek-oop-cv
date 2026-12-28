@@ -7,6 +7,9 @@ import {
   CollectionResponseSchema,
   CompareProvidersResponseSchema,
   DocumentVerifyFormSchema,
+  LiveAlertsEventSchema,
+  RegisterStreamUrlRequestSchema,
+  RegisterStreamUrlResponseSchema,
   StaticInspectionResponseSchema,
   ViolationRecordSchema,
 } from './index';
@@ -196,5 +199,36 @@ describe('Zod Schemas Validation', () => {
         context_used: ['kb:helm_sni'],
       }).success
     ).toBe(true);
+  });
+
+  it('validates RegisterStreamUrlRequestSchema, RegisterStreamUrlResponseSchema, and LiveAlertsEventSchema', () => {
+    expect(
+      RegisterStreamUrlRequestSchema.safeParse({
+        url: 'rtsp://admin:pass@cam.example.com:554/stream1',
+      }).success
+    ).toBe(true);
+
+    expect(
+      RegisterStreamUrlRequestSchema.safeParse({
+        url: 'ftp://example.com/stream',
+      }).success
+    ).toBe(false);
+
+    expect(
+      RegisterStreamUrlResponseSchema.safeParse({
+        stream_id: 'abc1234567',
+        masked_url: 'rtsp://admin:••••@cam.example.com:554/stream1',
+      }).success
+    ).toBe(true);
+
+    const parsedAlerts = LiveAlertsEventSchema.safeParse({
+      fps: 20.5,
+      total_counted: 4,
+      ai_queue_size: 2,
+      stream_paused: true,
+      vehicle_counts: { motorcycle: 3, car: 1 },
+      alerts: [],
+    });
+    expect(parsedAlerts.success).toBe(true);
   });
 });

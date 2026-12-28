@@ -68,6 +68,9 @@ export type StreamFrameResponse = z.infer<typeof StreamFrameResponseSchema>;
 export const LiveAlertsEventSchema = z.object({
   fps: z.number().nonnegative(),
   total_counted: z.number().int().nonnegative(),
+  ai_queue_size: z.number().int().nonnegative().default(0),
+  stream_paused: z.boolean().default(false),
+  vehicle_counts: z.record(z.string(), z.number()).default({}),
   alerts: z.array(ViolationAlertSchema),
 });
 export type LiveAlertsEvent = z.infer<typeof LiveAlertsEventSchema>;
@@ -77,3 +80,27 @@ export const UploadVideoResponseSchema = z.object({
   filename: z.string(),
 });
 export type UploadVideoResponse = z.infer<typeof UploadVideoResponseSchema>;
+
+export const RegisterStreamUrlRequestSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(7, 'URL stream terlalu pendek')
+    .max(500, 'URL stream maksimal 500 karakter')
+    .refine(
+      (val) => /^(rtsp|rtsps|http|https):\/\/\S+$/i.test(val),
+      'Gunakan skema rtsp://, rtsps://, http://, atau https://'
+    ),
+});
+export type RegisterStreamUrlRequest = z.infer<typeof RegisterStreamUrlRequestSchema>;
+
+export const RegisterStreamUrlResponseSchema = z.object({
+  stream_id: z.string(),
+  masked_url: z.string(),
+});
+export type RegisterStreamUrlResponse = z.infer<typeof RegisterStreamUrlResponseSchema>;
+
+export const StreamControlResponseSchema = z.object({
+  stream_paused: z.boolean(),
+});
+export type StreamControlResponse = z.infer<typeof StreamControlResponseSchema>;
